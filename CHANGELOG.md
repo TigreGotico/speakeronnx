@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.7a5](https://github.com/TigreGotico/speakeronnx/tree/0.0.7a5) (2026-12-01)
+
+[Full Changelog](https://github.com/TigreGotico/speakeronnx/compare/0.0.7a4...0.0.7a5)
+
+**Merged pull requests:**
+
+- docs: README, docs index, navigation and agent hints [\#41](https://github.com/TigreGotico/speakeronnx/pull/41) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.0.7a4](https://github.com/TigreGotico/speakeronnx/tree/0.0.7a4) (2026-11-28)
 
 [Full Changelog](https://github.com/TigreGotico/speakeronnx/compare/0.0.7a3...0.0.7a4)
