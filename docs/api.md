@@ -1,197 +1,121 @@
 # API reference
+<!-- agent-hint
+covers: the public names of speakeronnx and speakeronnx.embedder.load_audio
+source: speakeronnx/__init__.py, speakeronnx/embedder.py
+generated: no
+verify: python -c "import speakeronnx as s,sys;sys.exit(set(s.__all__)!={'SpeakerEmbedder','MODEL_REGISTRY','ModelEntry','DEFAULT_MODEL','cosine','verify'} or len(s.MODEL_REGISTRY)!=13 or s.DEFAULT_MODEL!='wespeaker-resnet34')"
+see: models.md, frontend.md
+-->
 
-## `speakeronnx` top-level
-
-```python
-from speakeronnx import SpeakerEmbedder, cosine, verify, MODEL_REGISTRY, ModelEntry
-```
-
-### `MODEL_REGISTRY`
-
-```python
-MODEL_REGISTRY: Dict[str, ModelEntry]
-```
-
-A dict that maps alias strings to `ModelEntry` dataclass instances.
-All 9 built-in models are registered here.
-
-### `ModelEntry`
+This page describes each public name of `speakeronnx`, with its signature and its defaults.
 
 ```python
-@dataclass
-class ModelEntry:
-    alias: str
-    hf_repo: str
-    hf_file: str
-    license: str
-    embed_dim: int
-    sample_rate: int
-    frontend: str                # "fbank80" or "raw"
-    num_mel_bins: int = 80
-    frame_length_ms: float = 25.0
-    frame_shift_ms: float = 10.0
-    input_layout: str = "BTF"    # "BTF" or "BFT"
-    output_index: int = 0
-    extra_feeds: Optional[Dict[str, str]] = None
-    description: str = ""
-    revision: Optional[str] = None  # Hugging Face commit
-    window: str = "hamming"         # "hamming", "hann" or "povey"
-    normalisation: Optional[str] = "cmn"  # "cmn", "per_feature" or None
-    threshold: float = 0.45
-    frontend_revision: int = 1
+from speakeronnx import SpeakerEmbedder, cosine, verify, MODEL_REGISTRY, ModelEntry, DEFAULT_MODEL
+from speakeronnx.embedder import load_audio
 ```
 
-| Field | Description |
-|---|---|
-| `alias` | Short name used to select the model (matches dict key) |
-| `hf_repo` | HuggingFace repo ID |
-| `hf_file` | ONNX filename within the repo |
-| `license` | SPDX license identifier |
-| `embed_dim` | Output embedding dimensionality |
-| `sample_rate` | Expected audio sample rate (Hz) |
-| `frontend` | Feature frontend: `"fbank80"` or `"raw"` |
-| `num_mel_bins` | Fbank mel bins (fbank80 models only) |
-| `frame_length_ms` | Fbank frame length (fbank80 models only) |
-| `frame_shift_ms` | Fbank frame shift (fbank80 models only) |
-| `input_layout` | ONNX input tensor layout: `"BTF"` or `"BFT"` |
-| `output_index` | Which ONNX output is the embedding |
-| `extra_feeds` | Extra ONNX feeds (e.g. `{"length": "T"}` for TitaNet) |
-| `description` | Human-readable model summary |
-| `revision` | Hugging Face commit the download is pinned to |
-| `window` | Fbank analysis window of the training recipe |
-| `normalisation` | Fbank normalisation of the training recipe |
-| `threshold` | Default cosine threshold of `SpeakerEmbedder.verify()` |
-| `frontend_revision` | Revision of `window` and `normalisation`. An alias keeps its value; a corrected frontend gets a new alias |
-
-#### `ModelEntry.download()`
+## `SpeakerEmbedder`
 
 ```python
-entry.download() -> str
+SpeakerEmbedder(model: str = DEFAULT_MODEL, providers: Optional[List[str]] = None)
 ```
 
-Downloads the ONNX file via `huggingface_hub` and returns the local path.
-The library caches the file in the shared HF cache (`HF_HOME`).
+- `model` is an alias from `MODEL_REGISTRY`, or the path of an `.onnx` file. A path that is not a file raises `FileNotFoundError`.
+- `providers` goes to `onnxruntime.InferenceSession`. The default is `["CPUExecutionProvider"]`.
 
----
+The constructor downloads the model of an alias, then opens the ONNX session.
 
-### `SpeakerEmbedder`
-
-```python
-class SpeakerEmbedder:
-    def __init__(
-        self,
-        model: str = "wespeaker-resnet34",
-        providers: Optional[List[str]] = None,
-    )
-```
-
-The main class for extracting speaker embeddings.
-
-**Parameters:**
-
-- `model` - alias from `MODEL_REGISTRY` (e.g. `"wespeaker-resnet34"`) or
-  absolute path to a custom `.onnx` file.
-- `providers` - ONNX Runtime execution providers (defaults to `["CPUExecutionProvider"]`).
-
-**Properties:**
-
-| Property | Type | Description |
+| Property | Type | Value |
 |---|---|---|
-| `entry` | `Optional[ModelEntry]` | Registry entry, or `None` for custom paths |
-| `sample_rate` | `int` | Model's expected sample rate (Hz) |
-| `embed_dim` | `Optional[int]` | Embedding dimension, or `None` for custom paths |
+| `entry` | `Optional[ModelEntry]` | The registry entry, or `None` for a path |
+| `sample_rate` | `int` | The rate of the entry, or 16000 for a path |
+| `embed_dim` | `Optional[int]` | The dimension of the entry, or `None` for a path |
+| `threshold` | `float` | The threshold of the entry, or 0.45 for a path |
 
-#### `embed()`
-
-```python
-def embed(self, source: Union[str, np.ndarray]) -> np.ndarray
-```
-
-Extract a speaker embedding from audio.
-
-**Parameters:**
-
-- `source` - path to a WAV file, or a float32 numpy array at the
-  model's expected sample rate.
-
-**Returns:**
-
-- L2-normalized 1-D float32 embedding vector.
-
-**Processing pipeline:**
-
-1. Load audio (WAV or numpy array) → resample to 16 kHz if needed
-2. Compute features via the model's frontend (`fbank80` or `raw`)
-3. Reshape/transpose input to match model's expected layout
-4. Add extra ONNX feeds (TitaNet length tensor)
-5. Run ONNX inference
-6. L2-normalize the output embedding
-
-#### `cosine()`
+### `embed()`
 
 ```python
-def cosine(self, a: np.ndarray, b: np.ndarray) -> float
+embed(source: Union[str, np.ndarray], sample_rate: Optional[int] = None) -> np.ndarray
 ```
 
-Instance-method shortcut for `speakeronnx.cosine(a, b)`.
+`source` is the path of a WAV file, or a 1-D numpy array. For an array, give its rate in `sample_rate`, and `embed()` resamples it to `self.sample_rate`. An array without `sample_rate` raises a `DeprecationWarning`, and `embed()` takes it to be at `self.sample_rate`.
 
-#### `verify()`
+For a WAV file, `embed()` reads the rate from the file and ignores `sample_rate`.
+
+`embed()` returns an L2-normalised 1-D float32 vector. When the peak of the audio is below one 16-bit step (1/32768), it returns the zero vector.
+
+The steps are:
+
+1. Load the audio and resample it to the rate of the model.
+2. Compute the features with the frontend of the model (`fbank80` or `raw`). See [frontend.md](frontend.md).
+3. Shape the input to the layout of the model, and add the extra feeds. See [models.md](models.md#input-layout-and-extra-feeds).
+4. Run the ONNX session.
+5. L2-normalise the output.
+
+### `cosine()` and `verify()` methods
 
 ```python
-def verify(
-    self,
-    a: np.ndarray,
-    b: np.ndarray,
-    threshold: Optional[float] = None,
-) -> Tuple[bool, float]
+cosine(a, b) -> float
+verify(a, b, threshold: Optional[float] = None) -> Tuple[bool, float]
 ```
 
-Instance-method shortcut for `speakeronnx.verify(a, b, threshold)`. When
-`threshold` is `None`, it takes `threshold` from the model entry.
+These methods call the module functions below. When `threshold` is `None`, `verify()` uses `self.threshold`.
+
+## `cosine()`
+
+```python
+cosine(a: np.ndarray, b: np.ndarray) -> float
+```
+
+Returns the cosine similarity of two vectors, in `[-1, 1]`. When one vector has a norm of zero, it returns `0.0`.
+
+## `verify()`
+
+```python
+verify(a: np.ndarray, b: np.ndarray, threshold: float = 0.45) -> Tuple[bool, float]
+```
+
+Returns `(same, score)`. `score` is the cosine similarity, and `same` is `True` when `score >= threshold`. A zero vector on one side gives `(False, 0.0)`, so two silent clips never verify. The value 0.45 is not calibrated for a model. See [advanced.md](advanced.md#calibrate-the-threshold).
+
+## `load_audio()`
+
+```python
+load_audio(source: Union[str, np.ndarray], target_sr: int = 16000, sample_rate: Optional[int] = None) -> np.ndarray
+```
+
+Reads a WAV file, or takes an array, and returns a 1-D float32 array at `target_sr`. The WAV reader takes integer PCM of 8, 16, 24 or 32 bits and IEEE float of 32 or 64 bits, and averages the channels to mono. An array without `sample_rate` raises a `DeprecationWarning` and is not resampled.
+
+## `MODEL_REGISTRY` and `DEFAULT_MODEL`
+
+`MODEL_REGISTRY` is a `dict` from alias to `ModelEntry`. It holds the 13 models in [models.md](models.md). `DEFAULT_MODEL` is `"wespeaker-resnet34"`.
+
+## `ModelEntry`
+
+A dataclass with these fields:
+
+| Field | Default | Value |
+|---|---|---|
+| `alias` | | The key in `MODEL_REGISTRY` |
+| `hf_repo` | | The Hugging Face repo id |
+| `hf_file` | | The ONNX file in the repo |
+| `license` | | The licence id |
+| `embed_dim` | | The embedding dimension |
+| `sample_rate` | | The input rate in Hz |
+| `frontend` | | `"fbank80"` or `"raw"` |
+| `num_mel_bins` | 80 | Mel bins of the fbank80 frontend |
+| `frame_length_ms` | 25.0 | Frame length of the fbank80 frontend |
+| `frame_shift_ms` | 10.0 | Frame shift of the fbank80 frontend |
+| `input_layout` | `"BTF"` | `"BTF"` or `"BFT"` |
+| `output_index` | 0 | The ONNX output that holds the embedding |
+| `extra_feeds` | `None` | Extra inputs, for example `{"length": "T"}` for TitaNet |
+| `description` | `""` | The text that `speakeronnx list` prints |
+| `revision` | `None` | The Hugging Face commit of the download |
+| `window` | `"hamming"` | `"hamming"`, `"hann"` or `"povey"` |
+| `normalisation` | `"cmn"` | `"cmn"`, `"per_feature"` or `None` |
+| `threshold` | 0.45 | The default threshold of `SpeakerEmbedder.verify()` |
+| `frontend_revision` | 1 | The revision of `window` and `normalisation`. A corrected frontend gets a new alias |
+
+`entry.download()` downloads the ONNX file with `huggingface_hub` at `revision`, and returns the local path. The file goes in the Hugging Face cache.
 
 ---
-
-### `cosine()`
-
-```python
-def cosine(a: np.ndarray, b: np.ndarray) -> float
-```
-
-Cosine similarity between two embedding vectors, in `[-1, 1]`.
-
-```python
-from speakeronnx import cosine
-similarity = cosine(embedding_a, embedding_b)
-```
-
-Returns `0.0` if either vector is zero-norm.
-
-### `verify()`
-
-```python
-def verify(
-    a: np.ndarray,
-    b: np.ndarray,
-    threshold: float = 0.45,
-) -> Tuple[bool, float]
-```
-
-Verify whether two embeddings belong to the same speaker.
-
-**Parameters:**
-
-- `a, b` - speaker embedding vectors.
-- `threshold` - cosine similarity threshold. Scores above this are
-  accepted as the same speaker. The default `0.45` is a reasonable starting
-  point. Tune it on your own data for the false-accept / false-reject
-  trade-off you want.
-
-**Returns:**
-
-- `(is_same_speaker, score)` - `is_same_speaker` is `True` when
-  `score >= threshold`. A zero vector on either side gives `(False, 0.0)`.
-  `embed()` returns the zero vector for digital silence, a clip whose peak
-  is below one 16-bit step, so two silent clips never verify.
-
----
-[← Model guide](models.md) · [Home](index.md) · [CLI reference →](cli.md)
+[← Models](models.md) · [Home](index.md) · [CLI reference →](cli.md)

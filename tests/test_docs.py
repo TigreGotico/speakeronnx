@@ -70,9 +70,7 @@ def aliases_in_table(page, header_cell):
 
 
 @pytest.mark.parametrize("page, header_cell", [
-    ("README.md", "frontend"),
-    ("README.md", "hf repo"),
-    ("docs/index.md", "params"),
+    ("docs/models.md", "hf repo"),
 ])
 def test_a_full_model_table_lists_every_registered_model_once(page, header_cell):
     found = aliases_in_table(page, header_cell)
