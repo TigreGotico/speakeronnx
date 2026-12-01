@@ -1,95 +1,70 @@
-# Model guide
+# Models
+<!-- agent-hint
+covers: the registered models, their Hugging Face source, licence, input layout, and the -v2 aliases
+source: speakeronnx/embedder.py (MODEL_REGISTRY)
+generated: no
+verify: python -m pytest -q tests/test_docs.py
+see: frontend.md, api.md
+-->
 
-`speakeronnx.MODEL_REGISTRY` registers 13 models. The library downloads each one
-automatically via `huggingface_hub` on first use.
+This page lists the models in `speakeronnx.MODEL_REGISTRY` and tells you which alias to use for a new enrolment.
 
-## Choosing a model
+The library registers 13 models. `speakeronnx list` prints the full entry of each model, with its description. Each model downloads from Hugging Face on first use, at the commit in `ModelEntry.revision`.
 
-### Best accuracy (compute-heavy)
+## Registered models
 
-| Model | Dim | Params | Notes |
-|---|---|---|---|
-| `wespeaker-resnet293` | 256 | 28.6M | Highest accuracy WeSpeaker model. ResNet293 r-vector, large-margin finetuned. |
-| `campplus` | 512 | not stated | High-dim embedding. D-TDNN with multi-granularity pooling. Best when dim matters. |
-| `titanet-large` | 192 | not stated | NVIDIA NeMo large capacity. |
+| Alias | Embed dim | Frontend | Layout | License | HF repo |
+|---|---|---|---|---|---|
+| `wespeaker-resnet34` | 256 | fbank80 | BTF | cc-by-4.0 | [Wespeaker/wespeaker-voxceleb-resnet34-LM](https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM) |
+| `wespeaker-ecapa512` | 192 | fbank80 | BTF | cc-by-4.0 | [Wespeaker/wespeaker-ecapa-tdnn512-LM](https://huggingface.co/Wespeaker/wespeaker-ecapa-tdnn512-LM) |
+| `wespeaker-resnet293` | 256 | fbank80 | BTF | cc-by-4.0 | [Wespeaker/wespeaker-voxceleb-resnet293-LM](https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet293-LM) |
+| `campplus` | 512 | fbank80 | BTF | cc-by-4.0 | [csukuangfj/speaker-embedding-models](https://huggingface.co/csukuangfj/speaker-embedding-models) |
+| `campplus-zh-en` | 192 | fbank80 | BTF | apache-2.0 | [csukuangfj/speaker-embedding-models](https://huggingface.co/csukuangfj/speaker-embedding-models) |
+| `eres2net` | 192 | fbank80 | BTF | apache-2.0 | [csukuangfj/speaker-embedding-models](https://huggingface.co/csukuangfj/speaker-embedding-models) |
+| `titanet-small` | 192 | fbank80 | BFT | cc-by-4.0 | [csukuangfj/speaker-embedding-models](https://huggingface.co/csukuangfj/speaker-embedding-models) |
+| `titanet-large` | 192 | fbank80 | BFT | cc-by-4.0 | [csukuangfj/speaker-embedding-models](https://huggingface.co/csukuangfj/speaker-embedding-models) |
+| `redimnet-b2` | 192 | raw | BTF | apache-2.0 | [OpenVoiceOS/redimnet-b2-vox2-onnx](https://huggingface.co/OpenVoiceOS/redimnet-b2-vox2-onnx) |
+| `campplus-zh-en-v2` | 192 | fbank80 | BTF | apache-2.0 | [csukuangfj/speaker-embedding-models](https://huggingface.co/csukuangfj/speaker-embedding-models) |
+| `eres2net-v2` | 192 | fbank80 | BTF | apache-2.0 | [csukuangfj/speaker-embedding-models](https://huggingface.co/csukuangfj/speaker-embedding-models) |
+| `titanet-small-v2` | 192 | fbank80 | BFT | cc-by-4.0 | [csukuangfj/speaker-embedding-models](https://huggingface.co/csukuangfj/speaker-embedding-models) |
+| `titanet-large-v2` | 192 | fbank80 | BFT | cc-by-4.0 | [csukuangfj/speaker-embedding-models](https://huggingface.co/csukuangfj/speaker-embedding-models) |
 
-### Best accuracy-to-size ratio
+`wespeaker-resnet34` is the default model (`speakeronnx.DEFAULT_MODEL`). The `-v2` aliases have the same licence as the alias without `-v2`, because they use the same ONNX file.
 
-| Model | Dim | Params | Notes |
-|---|---|---|---|
-| `redimnet-b2` | 192 | 1.8M | Interspeech 2024. tiny yet competitive. Raw audio input. |
-| `wespeaker-resnet34` | 256 | 6.6M | Default model. Solid all-rounder. |
-| `campplus-zh-en` | 192 | not stated | Multilingual (zh+en), Apache-2.0. |
+## Choose an alias for a new enrolment
 
-### Lightweight / fastest
+An alias never changes the embeddings that it gives. A stored profile, such as an enrolled speaker, stays valid while you use the same alias.
 
-| Model | Dim | Params | Notes |
-|---|---|---|---|
-| `wespeaker-ecapa512` | 192 | 6.2M | ECAPA-TDNN, fast inference. |
-| `eres2net` | 192 | not stated | Lightweight English-only, Apache-2.0. |
-| `titanet-small` | 192 | not stated | TitaNet small, 40 MB on disk. |
+The `-v2` aliases use the same ONNX file with the window and normalisation of the training recipe. Use them for a new enrolment:
 
-### Aliases with a `-v2` successor
+| For a new enrolment, choose | Instead of | Frontend of the `-v2` alias |
+|---|---|---|
+| `campplus-zh-en-v2` | `campplus-zh-en` | Povey window, `cmn` |
+| `eres2net-v2` | `eres2net` | Povey window, `cmn` |
+| `titanet-small-v2` | `titanet-small` | Hann window, `per_feature` |
+| `titanet-large-v2` | `titanet-large` | Hann window, `per_feature` |
 
-`campplus-zh-en-v2`, `eres2net-v2`, `titanet-small-v2` and `titanet-large-v2` use the
-same ONNX file as the alias without `-v2`, with the window and normalisation of the
-training recipe. Use the `-v2` alias for a new enrolment. The alias without `-v2`
-keeps its embeddings, so profiles enrolled with it still match. See
-[frontend.md](frontend.md).
+The aliases without `-v2` keep the Hamming window and `cmn`, so the profiles that you enrolled with them still match their speakers. An embedding from an alias and an embedding from its `-v2` alias are not comparable. To move a profile to a `-v2` alias, enrol the speaker again. `ModelEntry.frontend_revision` is 1 for the old frontend and 2 for the `-v2` frontend. A profile store can record it next to each profile.
 
-## Frontend requirements
+## Input layout and extra feeds
 
-### `fbank80` models (all except redimnet-b2)
-
-These models expect 80-dim log-Mel filterbank features with the window and
-normalisation that the model entry names.
-The library's `compute_fbank` function implements this in pure numpy.
-
-Processing flow:
-1. Load PCM WAV, resample to 16 kHz
-2. Pre-emphasis (0.97)
-3. Hamming window (25 ms frame, 10 ms shift)
-4. Mel filterbank (80 bins, 20-8000 Hz)
-5. Log power spectrum
-6. Per-utterance CMN (subtract time-axis mean)
-
-### `raw` models (redimnet-b2)
-
-This model accepts a raw 16 kHz waveform. The ONNX model contains an internal
-MelSpectrogram frontend (72 mel bins, f_max=7600 Hz, n_fft=512, hop=128).
-The library applies no pre-emphasis or CMN externally.
-
-## Input layouts
+`SpeakerEmbedder.embed()` shapes the input for each model:
 
 | Layout | Shape | Models |
 |---|---|---|
-| `BTF` | `[B, T, F]` | All WeSpeaker, CAM++, ERes2Net, ReDimNet |
-| `BFT` | `[B, F, T]` | TitaNet small/large |
+| `BTF` | `[1, T, 80]` | WeSpeaker, CAM++, ERes2Net |
+| `BFT` | `[1, 80, T]` | TitaNet |
+| raw | `[1, 1, samples]` | `redimnet-b2` |
 
-`SpeakerEmbedder.embed()` handles the layout automatically.
+The TitaNet models also get a `length` input, an `int64` array that holds the frame count. They have two outputs, and the embedding is output 1. All other models give the embedding at output 0.
 
-## Extra ONNX feeds
+## Licences
 
-Some models need extra input tensors besides the audio features:
-
-| Model | Extra feed | Type | Value |
-|---|---|---|---|
-| `titanet-small` | `length` | `int64[B]` | Frame count per utterance |
-| `titanet-large` | `length` | `int64[B]` | Frame count per utterance |
-
-The library populates these automatically.
-
-## Output index
-
-Most models have a single output, the embedding. TitaNet models have two
-outputs (`logits` at index 0, `embs` at index 1). `SpeakerEmbedder` selects
-the correct output automatically.
-
-## Model sources
-
-- **Wespeaker models**: [Wespeaker org](https://huggingface.co/Wespeaker) - cc-by-4.0
-- **csukuangfj bundle**: [csukuangfj/speaker-embedding-models](https://huggingface.co/csukuangfj/speaker-embedding-models) - cc-by-4.0 / apache-2.0
-- **RedimNet**: [OpenVoiceOS/redimnet-b2-vox2-onnx](https://huggingface.co/OpenVoiceOS/redimnet-b2-vox2-onnx) - apache-2.0
+| Source | Licence |
+|---|---|
+| [Wespeaker](https://huggingface.co/Wespeaker) models | cc-by-4.0 |
+| [csukuangfj/speaker-embedding-models](https://huggingface.co/csukuangfj/speaker-embedding-models) | cc-by-4.0 for `campplus` and TitaNet, apache-2.0 for `campplus-zh-en` and `eres2net` |
+| [OpenVoiceOS/redimnet-b2-vox2-onnx](https://huggingface.co/OpenVoiceOS/redimnet-b2-vox2-onnx) | apache-2.0 |
 
 ---
 [Home](index.md) · [API reference →](api.md)
