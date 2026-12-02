@@ -5,8 +5,11 @@ import struct
 import tempfile
 import wave
 import unittest
+import unittest.mock
 
 import numpy as np
+
+from speakeronnx.embedder import load_audio
 
 
 _8BIT_SINE = bytes([
@@ -257,6 +260,8 @@ class TestLoadAudio(unittest.TestCase):
 
 import numpy as np
 
+from speakeronnx.embedder import load_audio
+
 
 class TestArrayInput(unittest.TestCase):
     @staticmethod
@@ -303,3 +308,28 @@ class TestArrayInput(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "1-D waveform"):
             compute_fbank(np.zeros((16000, 2), np.float32))
+
+
+class TestNumpyResampler(unittest.TestCase):
+    def setUp(self):
+        patcher = unittest.mock.patch.dict("sys.modules", {"soxr": None})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    @staticmethod
+    def _tone(freq, n, sr):
+        return (0.5 * np.sin(2 * np.pi * freq * np.arange(n) / sr)).astype(np.float32)
+
+    def test_numpy_resampler_removes_tone_above_nyquist(self):
+        out = load_audio(self._tone(11000, 48000, 48000), sample_rate=48000)
+        self.assertLess(float(np.sqrt((out ** 2).mean())), 0.01)
+
+    def test_numpy_resampler_keeps_1khz_level(self):
+        out = load_audio(self._tone(1000, 48000, 48000), sample_rate=48000)
+        rms = float(np.sqrt((out[1000:-1000] ** 2).mean()))
+        expected = 0.5 / math.sqrt(2)
+        self.assertLess(abs(20 * math.log10(rms / expected)), 1.0)
+
+    def test_numpy_resampler_length(self):
+        out = load_audio(self._tone(1000, 47999, 48000), sample_rate=48000)
+        self.assertEqual(out.shape, (16000,))

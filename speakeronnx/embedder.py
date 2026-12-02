@@ -312,11 +312,59 @@ def _load_wav(path: str) -> Tuple[np.ndarray, int]:
     return audio.astype(np.float32), framerate
 
 
-def _resample_numpy(audio: np.ndarray, orig_sr: int, target_sr: int) -> np.ndarray:
-    """Linear resampling via numpy (fallback when soxr not available).
+def _sinc_kernel(
+    orig_freq: int, new_freq: int, gcd: int,
+    lowpass_filter_width: int, rolloff: float, beta: float,
+):
+    orig_freq = int(orig_freq) // gcd
+    new_freq = int(new_freq) // gcd
+    base_freq = min(orig_freq, new_freq) * rolloff
+    width = math.ceil(lowpass_filter_width * orig_freq / base_freq)
 
-    For high-quality resampling install ``soxr`` (optional dep).
-    """
+    idx = np.arange(-width, width + orig_freq, dtype=np.float64)[None, None] / orig_freq
+    t = np.arange(0, -new_freq, -1, dtype=np.float64)[:, None, None] / new_freq + idx
+    t = t * base_freq
+    t = np.clip(t, -lowpass_filter_width, lowpass_filter_width)
+
+    window = np.i0(beta * np.sqrt(1 - (t / lowpass_filter_width) ** 2)) / np.i0(beta)
+
+    t = t * math.pi
+    scale = base_freq / orig_freq
+    kernels = np.where(t == 0, 1.0, np.sin(t) / np.where(t == 0, 1.0, t))
+    kernels = kernels * window * scale
+    return kernels.astype(np.float32), width, orig_freq, new_freq
+
+
+def _kaiser_resample(
+    x: np.ndarray, orig_sr: int, new_sr: int, *,
+    lowpass_filter_width: int = 16, rolloff: float = 0.945,
+    beta: float = 14.769656459379492,
+) -> np.ndarray:
+    """Resample mono float32 ``x`` with a Kaiser-windowed sinc filter."""
+    if orig_sr == new_sr or x.size == 0:
+        return x.astype(np.float32, copy=False)
+    g = math.gcd(int(orig_sr), int(new_sr))
+    kernel, width, orig_freq, new_freq = _sinc_kernel(
+        orig_sr, new_sr, g, lowpass_filter_width, rolloff, beta
+    )
+    length = x.shape[0]
+    padded = np.pad(x.astype(np.float32), (width, width + orig_freq))
+    K = kernel.shape[-1]
+    # strided windows: [num_frames, K] with step = orig_freq
+    n_frames = (padded.shape[0] - K) // orig_freq + 1
+    windows = np.lib.stride_tricks.as_strided(
+        padded, shape=(n_frames, K),
+        strides=(padded.strides[0] * orig_freq, padded.strides[0]),
+    )
+    # [num_frames, new_freq] = windows @ kernel[c].T, then interleave phases row-major
+    out = windows @ kernel[:, 0, :].T  # (n_frames, new_freq)
+    resampled = out.reshape(-1)
+    target_len = int(math.ceil(new_freq * length / orig_freq))
+    return np.ascontiguousarray(resampled[:target_len], dtype=np.float32)
+
+
+def _resample_numpy(audio: np.ndarray, orig_sr: int, target_sr: int) -> np.ndarray:
+    """Resample with ``soxr`` when installed, else a Kaiser-windowed sinc filter in numpy."""
     if orig_sr == target_sr:
         return audio
     try:
@@ -324,12 +372,10 @@ def _resample_numpy(audio: np.ndarray, orig_sr: int, target_sr: int) -> np.ndarr
         return soxr.resample(audio, orig_sr, target_sr, quality="HQ").astype(np.float32)
     except ImportError:
         pass
-    # Simple linear interpolation resampler
-    ratio = target_sr / orig_sr
-    n_out = int(len(audio) * ratio)
-    x_old = np.linspace(0, len(audio) - 1, len(audio))
-    x_new = np.linspace(0, len(audio) - 1, n_out)
-    return np.interp(x_new, x_old, audio).astype(np.float32)
+    out = _kaiser_resample(audio.astype(np.float32), orig_sr, target_sr)
+    n_out = int(round(len(audio) * target_sr / orig_sr))
+    out = out[:n_out]
+    return np.pad(out, (0, n_out - len(out)))
 
 
 def _array_to_mono(source: np.ndarray) -> np.ndarray:

@@ -57,7 +57,7 @@ speakeronnx does no voice activity detection. A clip with long silence or noise 
 
 ## Resampling
 
-When `soxr` is installed, speakeronnx resamples with `soxr` at quality `"HQ"`. Without `soxr`, it uses linear interpolation with `numpy.interp`.
+When `soxr` is installed, speakeronnx resamples with `soxr` at quality `"HQ"`. Without `soxr`, it resamples with a Kaiser-windowed sinc filter in numpy.
 
 ## Model cache
 
