@@ -15,7 +15,7 @@ speakeronnx computes speaker embeddings with `onnxruntime`, and compares them to
 pip install speakeronnx
 ```
 
-For band-limited resampling, also install `soxr`:
+`soxr` is an optional resampler. Without it, speakeronnx resamples with a Kaiser-windowed sinc filter in numpy. To use `soxr`:
 
 ```bash
 pip install speakeronnx soxr

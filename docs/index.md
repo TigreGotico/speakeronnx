@@ -14,7 +14,7 @@ The library registers 13 models. Each one downloads from Hugging Face on first u
 ## Install
 
 ```bash
-pip install speakeronnx          # add soxr for band-limited resampling
+pip install speakeronnx          # soxr is an optional resampler
 ```
 
 ## Quickstart
