@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.9a1](https://github.com/TigreGotico/speakeronnx/tree/0.0.9a1) (2026-12-02)
+
+[Full Changelog](https://github.com/TigreGotico/speakeronnx/compare/0.0.8a1...0.0.9a1)
+
+**Merged pull requests:**
+
+- fix: resample with a Kaiser sinc filter when soxr is absent [\#45](https://github.com/TigreGotico/speakeronnx/pull/45) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.0.8a1](https://github.com/TigreGotico/speakeronnx/tree/0.0.8a1) (2026-12-02)
 
 [Full Changelog](https://github.com/TigreGotico/speakeronnx/compare/0.0.7a5...0.0.8a1)
