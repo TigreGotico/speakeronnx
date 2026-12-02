@@ -332,6 +332,30 @@ def _resample_numpy(audio: np.ndarray, orig_sr: int, target_sr: int) -> np.ndarr
     return np.interp(x_new, x_old, audio).astype(np.float32)
 
 
+def _array_to_mono(source: np.ndarray) -> np.ndarray:
+    """Scale an integer array to [-1, 1) and downmix (samples, 1 or 2) to 1-D float32."""
+    if source.dtype in (np.float32, np.float64):
+        audio = source.astype(np.float32)
+    elif source.dtype == np.int16:
+        audio = source / 32768.0
+    elif source.dtype == np.int32:
+        audio = source / 2147483648.0
+    elif source.dtype == np.uint8:
+        audio = (source - 128.0) / 128.0
+    else:
+        raise TypeError(f"unsupported audio dtype: {source.dtype}")
+    audio = audio.astype(np.float32)
+    if audio.ndim == 1:
+        return audio
+    if audio.ndim == 2 and audio.shape[1] in (1, 2):
+        return audio.mean(axis=1).astype(np.float32)
+    if audio.ndim == 2 and audio.shape[0] <= 8 and audio.shape[1] > 8:
+        raise ValueError(
+            f"got shape {audio.shape}: channels-first, expected (samples, channels)"
+        )
+    raise ValueError(f"expected (samples,) or (samples, 1 or 2), got {audio.shape}")
+
+
 def load_audio(
     source: Union[str, np.ndarray],
     target_sr: int = 16000,
@@ -356,7 +380,7 @@ def load_audio(
         1-D float32 array, sample rate == target_sr.
     """
     if isinstance(source, np.ndarray):
-        audio = source.astype(np.float32)
+        audio = _array_to_mono(source)
         if sample_rate is None:
             warnings.warn(
                 "an array input without sample_rate= is taken to be at "
@@ -481,6 +505,9 @@ def compute_fbank(
             stacklevel=2,
         )
         normalisation = "cmn" if apply_cmn else None
+
+    if audio.ndim != 1:
+        raise ValueError(f"compute_fbank needs a 1-D waveform, got shape {audio.shape}")
 
     frame_length = int(sample_rate * frame_length_ms / 1000)
     frame_shift = int(sample_rate * frame_shift_ms / 1000)

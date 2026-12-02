@@ -256,3 +256,50 @@ class TestLoadAudio(unittest.TestCase):
 
 
 import numpy as np
+
+
+class TestArrayInput(unittest.TestCase):
+    @staticmethod
+    def _tone(n=16000):
+        return np.sin(np.arange(n) * 0.05) * 0.5
+
+    def test_int16_array_equals_float32_array(self):
+        from speakeronnx.embedder import load_audio
+
+        f = self._tone().astype(np.float32)
+        i16 = (f * 32768.0).astype(np.int16)
+        a = load_audio(i16, sample_rate=16000)
+        b = load_audio(f, sample_rate=16000)
+        self.assertLess(float(np.abs(a - b).max()), 1e-3)
+        self.assertAlmostEqual(float(np.abs(a).max()), 0.4999695, places=4)
+
+    def test_int32_and_uint8_arrays_are_scaled(self):
+        from speakeronnx.embedder import load_audio
+
+        f = self._tone()
+        i32 = (f * 2147483648.0).astype(np.int32)
+        u8 = (f * 128.0 + 128.0).astype(np.uint8)
+        self.assertLess(float(np.abs(load_audio(i32, sample_rate=16000) - f).max()), 1e-3)
+        self.assertLess(float(np.abs(load_audio(u8, sample_rate=16000) - f).max()), 1e-1 / 4)
+
+    def test_stereo_array_is_downmixed_to_1d(self):
+        from speakeronnx.embedder import load_audio
+
+        f = self._tone().astype(np.float32)
+        stereo = np.stack([f, f], axis=1)
+        out = load_audio(stereo, sample_rate=16000)
+        self.assertEqual(out.shape, (16000,))
+        np.testing.assert_allclose(out, f, atol=1e-6)
+        self.assertEqual(load_audio(f[:, None], sample_rate=16000).shape, (16000,))
+
+    def test_channels_first_array_raises(self):
+        from speakeronnx.embedder import load_audio
+
+        with self.assertRaisesRegex(ValueError, "channels-first"):
+            load_audio(np.zeros((2, 16000), np.float32), sample_rate=16000)
+
+    def test_compute_fbank_rejects_2d(self):
+        from speakeronnx.embedder import compute_fbank
+
+        with self.assertRaisesRegex(ValueError, "1-D waveform"):
+            compute_fbank(np.zeros((16000, 2), np.float32))
