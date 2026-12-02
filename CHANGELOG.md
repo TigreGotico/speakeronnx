@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.8a1](https://github.com/TigreGotico/speakeronnx/tree/0.0.8a1) (2026-12-02)
+
+[Full Changelog](https://github.com/TigreGotico/speakeronnx/compare/0.0.7a5...0.0.8a1)
+
+**Merged pull requests:**
+
+- fix: scale integer arrays and downmix 2-D arrays in load\_audio [\#43](https://github.com/TigreGotico/speakeronnx/pull/43) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.0.7a5](https://github.com/TigreGotico/speakeronnx/tree/0.0.7a5) (2026-12-01)
 
 [Full Changelog](https://github.com/TigreGotico/speakeronnx/compare/0.0.7a4...0.0.7a5)
