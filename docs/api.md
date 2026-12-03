@@ -83,7 +83,9 @@ Returns `(same, score)`. `score` is the cosine similarity, and `same` is `True` 
 load_audio(source: Union[str, np.ndarray], target_sr: int = 16000, sample_rate: Optional[int] = None) -> np.ndarray
 ```
 
-Reads a WAV file, or takes an array, and returns a 1-D float32 array at `target_sr`. The WAV reader takes integer PCM of 8, 16, 24 or 32 bits and IEEE float of 32 or 64 bits, and averages the channels to mono. An array without `sample_rate` raises a `DeprecationWarning` and is not resampled.
+Reads a WAV file, or takes an array, and returns a 1-D float32 array at `target_sr`. The WAV reader takes integer PCM of 8, 16, 24 or 32 bits and IEEE float of 32 or 64 bits, and averages the channels to mono.
+
+An array has the dtype `float32`, `float64`, `int16`, `int32` or `uint8`. Another dtype raises `TypeError`. `load_audio` scales an integer array to [-1, 1). The shape is `(samples,)`, or `(samples, 1)` or `(samples, 2)`, which it averages to mono. A channels-first array, such as `(2, 16000)`, raises `ValueError`. An array without `sample_rate` raises a `DeprecationWarning` and is not resampled.
 
 ## `MODEL_REGISTRY` and `DEFAULT_MODEL`
 
@@ -113,7 +115,7 @@ A dataclass with these fields:
 | `window` | `"hamming"` | `"hamming"`, `"hann"` or `"povey"` |
 | `normalisation` | `"cmn"` | `"cmn"`, `"per_feature"` or `None` |
 | `threshold` | 0.45 | The default threshold of `SpeakerEmbedder.verify()` |
-| `frontend_revision` | 1 | The revision of `window` and `normalisation`. A corrected frontend gets a new alias |
+| `frontend_revision` | 1 | The revision of `window` and `normalisation`. A corrected frontend gets its own alias |
 
 `entry.download()` downloads the ONNX file with `huggingface_hub` at `revision`, and returns the local path. The file goes in the Hugging Face cache.
 

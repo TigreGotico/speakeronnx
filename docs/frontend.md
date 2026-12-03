@@ -20,7 +20,7 @@ This page tells how speakeronnx makes the model input from a waveform. Twelve mo
 | `titanet-small-v2`, `titanet-large-v2` | Hann | `per_feature` | ONNX metadata `window_type` and `feature_normalize_type` |
 | `campplus-zh-en`, `eres2net`, `titanet-small`, `titanet-large` | Hamming | `cmn` | None: these aliases keep the frontend of their stored embeddings |
 
-An alias never changes its frontend, because stored embeddings must stay comparable. A corrected frontend has a new alias with a higher `frontend_revision`.
+An alias never changes its frontend, because stored embeddings must stay comparable. A corrected frontend has its own alias with a higher `frontend_revision`.
 
 ### Steps
 

@@ -50,7 +50,8 @@ Then choose the threshold that gives the false-accept and false-reject rates tha
 - **WAV files:** integer PCM of 8, 16, 24 or 32 bits, or IEEE float of 32 or 64 bits. `WAVE_FORMAT_EXTENSIBLE` files are accepted.
 - **Channels:** `embed()` averages the channels to mono.
 - **Rate:** any rate. `embed()` resamples to the rate of the model.
-- **Arrays:** give the rate in `sample_rate`. See [api.md](api.md#embed).
+- **Arrays:** give the rate in `sample_rate`. See [api.md](api.md#embed). The dtypes and shapes are in [api.md](api.md#load_audio).
+- **Length:** a clip of fewer than 400 samples (25 ms at 16 kHz) raises `ValueError` in the fbank80 frontend.
 - **Silence:** a clip with a peak below 1/32768 gives the zero vector.
 
 speakeronnx does no voice activity detection. A clip with long silence or noise gives an embedding of that silence or noise too. Remove the silence before you call `embed()`.

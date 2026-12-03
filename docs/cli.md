@@ -54,7 +54,8 @@ speakeronnx verify aria.wav sonia.wav
 ```
 
 ```text
-score=0.199024  threshold=0.45  verdict=DIFFERENT
+# the score depends on the clips
+score=<cosine, 6 decimals>  threshold=0.45  verdict=DIFFERENT
 ```
 
 `--threshold` sets the cosine threshold. Without it, the command uses the threshold of the model entry.

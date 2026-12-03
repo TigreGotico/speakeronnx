@@ -29,7 +29,7 @@ pytest tests/test_e2e.py                    # downloads models
 
 ## Rules
 
-- An alias never changes its frontend or its ONNX file. A stored embedding must stay comparable. A corrected frontend gets a new alias with a higher `frontend_revision` (`tests/test_model_frontend_config.py`).
+- An alias never changes its frontend or its ONNX file. A stored embedding must stay comparable. A corrected frontend gets its own alias with a higher `frontend_revision` (`tests/test_model_frontend_config.py`).
 - Each registry entry pins a Hugging Face commit in `revision`.
 - The runtime dependencies are `numpy`, `onnxruntime` and `huggingface_hub`. `soxr` is optional.
 - Each model row in the docs matches `MODEL_REGISTRY` (`tests/test_docs.py`).

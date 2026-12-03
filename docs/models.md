@@ -7,7 +7,7 @@ verify: python -m pytest -q tests/test_docs.py
 see: frontend.md, api.md
 -->
 
-This page lists the models in `speakeronnx.MODEL_REGISTRY` and tells you which alias to use for a new enrolment.
+This page lists the models in `speakeronnx.MODEL_REGISTRY` and tells you which alias to use to enrol a speaker.
 
 The library registers 13 models. `speakeronnx list` prints the full entry of each model, with its description. Each model downloads from Hugging Face on first use, at the commit in `ModelEntry.revision`.
 
@@ -31,13 +31,13 @@ The library registers 13 models. `speakeronnx list` prints the full entry of eac
 
 `wespeaker-resnet34` is the default model (`speakeronnx.DEFAULT_MODEL`). The `-v2` aliases have the same licence as the alias without `-v2`, because they use the same ONNX file.
 
-## Choose an alias for a new enrolment
+## Choose an alias to enrol a speaker
 
 An alias never changes the embeddings that it gives. A stored profile, such as an enrolled speaker, stays valid while you use the same alias.
 
-The `-v2` aliases use the same ONNX file with the window and normalisation of the training recipe. Use them for a new enrolment:
+The `-v2` aliases use the same ONNX file with the window and normalisation of the training recipe. Use them to enrol a speaker:
 
-| For a new enrolment, choose | Instead of | Frontend of the `-v2` alias |
+| To enrol a speaker, choose | Instead of | Frontend of the `-v2` alias |
 |---|---|---|
 | `campplus-zh-en-v2` | `campplus-zh-en` | Povey window, `cmn` |
 | `eres2net-v2` | `eres2net` | Povey window, `cmn` |
