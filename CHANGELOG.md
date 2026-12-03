@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.0.9a2](https://github.com/TigreGotico/speakeronnx/tree/0.0.9a2) (2026-12-03)
+
+[Full Changelog](https://github.com/TigreGotico/speakeronnx/compare/0.0.9a1...0.0.9a2)
+
+**Merged pull requests:**
+
+- ci: release on pull\_request\_target so a fork merge publishes [\#48](https://github.com/TigreGotico/speakeronnx/pull/48) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+- ci: run build tests on push to dev [\#47](https://github.com/TigreGotico/speakeronnx/pull/47) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.0.9a1](https://github.com/TigreGotico/speakeronnx/tree/0.0.9a1) (2026-12-02)
 
 [Full Changelog](https://github.com/TigreGotico/speakeronnx/compare/0.0.8a1...0.0.9a1)
