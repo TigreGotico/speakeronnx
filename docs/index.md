@@ -32,17 +32,17 @@ embedder = SpeakerEmbedder("wespeaker-resnet34")
 first, second, other = (embedder.embed(x, sample_rate=16000) for x in (aria[:56000], aria[56000:], sonia))
 for pair in ((first, second), (first, other)):
     same, score = verify(*pair)
-    print(same)
+    print(same, round(score, 2))
 ```
 
 Output:
 
 ```text
-True
-False
+True 0.77
+False 0.19
 ```
 
-`verify` accepts a pair when the cosine similarity is 0.45 or more. The loop prints the verdict. `score` holds the similarity.
+`verify` accepts a pair when the cosine similarity is 0.45 or more.
 
 ## Pages
 
