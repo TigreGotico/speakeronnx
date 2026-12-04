@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.0.9a4](https://github.com/TigreGotico/speakeronnx/tree/0.0.9a4) (2026-12-04)
+
+[Full Changelog](https://github.com/TigreGotico/speakeronnx/compare/0.0.9a3...0.0.9a4)
+
+**Merged pull requests:**
+
+- refactor: resolve the model entry once in SpeakerEmbedder [\#50](https://github.com/TigreGotico/speakeronnx/pull/50) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+- docs: README, docs index, navigation and agent hints [\#49](https://github.com/TigreGotico/speakeronnx/pull/49) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [0.0.9a3](https://github.com/TigreGotico/speakeronnx/tree/0.0.9a3) (2026-12-03)
+
+[Full Changelog](https://github.com/TigreGotico/speakeronnx/compare/0.0.9a2...0.0.9a3)
+
 ## [0.0.9a2](https://github.com/TigreGotico/speakeronnx/tree/0.0.9a2) (2026-12-03)
 
 [Full Changelog](https://github.com/TigreGotico/speakeronnx/compare/0.0.9a1...0.0.9a2)
