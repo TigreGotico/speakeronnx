@@ -87,9 +87,6 @@ MODEL_REGISTRY: Dict[str, ModelEntry] = {
             "to the ResNet34 model."
         ),
     ),
-    # ------------------------------------------------------------------
-    # Issue #4 — WeSpeaker ResNet293
-    # ------------------------------------------------------------------
     "wespeaker-resnet293": ModelEntry(
         alias="wespeaker-resnet293",
         hf_repo="Wespeaker/wespeaker-voxceleb-resnet293-LM",
@@ -105,9 +102,6 @@ MODEL_REGISTRY: Dict[str, ModelEntry] = {
             "WeSpeaker model — best accuracy at higher compute cost."
         ),
     ),
-    # ------------------------------------------------------------------
-    # Issue #2 — CAM++ (WeSpeaker variant, English)
-    # ------------------------------------------------------------------
     "campplus": ModelEntry(
         alias="campplus",
         hf_repo="csukuangfj/speaker-embedding-models",
@@ -123,9 +117,6 @@ MODEL_REGISTRY: Dict[str, ModelEntry] = {
             "embedding. English, VoxCeleb trained."
         ),
     ),
-    # ------------------------------------------------------------------
-    # Issue #2 — CAM++ (3D-Speaker multilingual)
-    # ------------------------------------------------------------------
     "campplus-zh-en": ModelEntry(
         alias="campplus-zh-en",
         hf_repo="csukuangfj/speaker-embedding-models",
@@ -141,9 +132,6 @@ MODEL_REGISTRY: Dict[str, ModelEntry] = {
             "Good for Mandarin/English mixed verification."
         ),
     ),
-    # ------------------------------------------------------------------
-    # Issue #5 — ERes2Net (English, VoxCeleb)
-    # ------------------------------------------------------------------
     "eres2net": ModelEntry(
         alias="eres2net",
         hf_repo="csukuangfj/speaker-embedding-models",
@@ -158,9 +146,6 @@ MODEL_REGISTRY: Dict[str, ModelEntry] = {
             "Apache-2.0. Lightweight English speaker verification."
         ),
     ),
-    # ------------------------------------------------------------------
-    # Issue #3 — TitaNet small (NeMo)
-    # ------------------------------------------------------------------
     "titanet-small": ModelEntry(
         alias="titanet-small",
         hf_repo="csukuangfj/speaker-embedding-models",
@@ -179,9 +164,6 @@ MODEL_REGISTRY: Dict[str, ModelEntry] = {
             "and frame-count length tensor. ~40 MB."
         ),
     ),
-    # ------------------------------------------------------------------
-    # Issue #3 — TitaNet large (NeMo)
-    # ------------------------------------------------------------------
     "titanet-large": ModelEntry(
         alias="titanet-large",
         hf_repo="csukuangfj/speaker-embedding-models",
@@ -200,9 +182,6 @@ MODEL_REGISTRY: Dict[str, ModelEntry] = {
             "~101 MB."
         ),
     ),
-    # ------------------------------------------------------------------
-    # Issue #6 — ReDimNet b2 (compact high-accuracy)
-    # ------------------------------------------------------------------
     "redimnet-b2": ModelEntry(
         alias="redimnet-b2",
         hf_repo="OpenVoiceOS/redimnet-b2-vox2-onnx",
@@ -257,13 +236,7 @@ WAVE_FORMAT_EXTENSIBLE = 0xFFFE
 
 
 def _load_wav(path: str) -> Tuple[np.ndarray, int]:
-    """Load a WAV file into a float32 numpy array normalised to [-1, 1].
-
-    Supports integer PCM (8/16/24/32-bit) and IEEE float (32/64-bit), also
-    when the fmt chunk uses WAVE_FORMAT_EXTENSIBLE. The format tag decides how
-    the samples are read. Returns (samples, sample_rate). Stereo is down-mixed
-    to mono.
-    """
+    """Read integer PCM (8/16/24/32-bit) or IEEE float (32/64-bit) WAV as mono float32 in [-1, 1]."""
     with open(path, "rb") as f:
         raw = f.read()
     if raw[:4] != b"RIFF" or raw[8:12] != b"WAVE":
@@ -309,7 +282,7 @@ def _load_wav(path: str) -> Tuple[np.ndarray, int]:
     if n_channels > 1:
         audio = audio.reshape(-1, n_channels).mean(axis=1)
 
-    return audio.astype(np.float32), framerate
+    return audio.astype(np.float32, copy=False), framerate
 
 
 def _sinc_kernel(
@@ -511,25 +484,14 @@ def compute_fbank(
     *,
     apply_cmn: Optional[bool] = None,
 ) -> np.ndarray:
-    """Compute log-Mel filterbank features with optional normalisation.
+    """Compute log-Mel filterbank features from a 1-D float32 waveform.
+
+    ``dither`` is the amount of noise added to the waveform (0.0 matches WeSpeaker
+    eval). ``window`` is ``"hamming"``, ``"hann"`` or ``"povey"`` (the Kaldi
+    default, a Hann window raised to the power 0.85).
 
     Parameters
     ----------
-    audio:
-        1-D float32 waveform at *sample_rate*.
-    sample_rate:
-        Sample rate in Hz.
-    num_mel_bins:
-        Number of mel filterbank channels (80 for WeSpeaker models).
-    frame_length_ms:
-        Frame length in milliseconds.
-    frame_shift_ms:
-        Frame shift / hop size in milliseconds.
-    dither:
-        Amount of dithering noise (0.0 = disabled, matches WeSpeaker eval).
-    window:
-        Analysis window: ``"hamming"``, ``"hann"``, or ``"povey"`` (the Kaldi
-        default, a Hann window raised to the power 0.85).
     normalisation:
         ``"cmn"`` subtracts the mean of each bin over time. ``"per_feature"`` also
         divides by the standard deviation of each bin plus 1e-5, as NeMo does.
@@ -561,7 +523,6 @@ def compute_fbank(
     while n_fft < frame_length:
         n_fft *= 2
 
-    # Build / retrieve filterbank
     fb_key = (num_mel_bins, n_fft, sample_rate)
     if fb_key not in _FBANK_CACHE:
         _FBANK_CACHE[fb_key] = _mel_filterbank(num_mel_bins, n_fft, sample_rate)
@@ -570,34 +531,22 @@ def compute_fbank(
     if dither > 0.0:
         audio = audio + dither * np.random.randn(len(audio)).astype(np.float32)
 
-    # Pre-emphasis
     audio = np.append(audio[0], audio[1:] - 0.97 * audio[:-1]).astype(np.float32)
 
-    # Frame the signal
     n_frames = 1 + (len(audio) - frame_length) // frame_shift
     if n_frames <= 0:
         raise ValueError(
             f"Audio too short ({len(audio)} samples) for frame_length={frame_length}"
         )
 
-    # Build frame matrix using stride tricks
     frames = np.lib.stride_tricks.as_strided(
         audio,
         shape=(n_frames, frame_length),
         strides=(audio.strides[0] * frame_shift, audio.strides[0]),
-    ).copy()
+    ) * _WINDOWS[window](frame_length).astype(np.float32)
 
-    frames *= _WINDOWS[window](frame_length).astype(np.float32)
-
-    # Power spectrum
     mag = np.abs(np.fft.rfft(frames, n=n_fft)).astype(np.float32)
-    power = mag ** 2  # (T, n_fft//2+1)
-
-    # Apply mel filterbank
-    mel_power = power @ fbank_mat.T  # (T, num_mel_bins)
-
-    # Log with floor for numerical stability
-    mel_power = np.maximum(mel_power, 1e-10)
+    mel_power = np.maximum((mag ** 2) @ fbank_mat.T, 1e-10)  # (T, num_mel_bins)
     log_mel = np.log(mel_power).astype(np.float32)
 
     if normalisation == "cmn":
@@ -608,7 +557,7 @@ def compute_fbank(
     elif normalisation is not None:
         raise ValueError(f"Unknown normalisation: {normalisation!r}")
 
-    return log_mel.astype(np.float32)
+    return log_mel.astype(np.float32, copy=False)
 
 
 # ---------------------------------------------------------------------------
@@ -657,6 +606,13 @@ def verify(
 # Main class
 # ---------------------------------------------------------------------------
 
+# Frontend values of a model loaded from a path: the ModelEntry defaults.
+_PATH_MODEL = ModelEntry(
+    alias="", hf_repo="", hf_file="", license="", embed_dim=0, sample_rate=16000,
+    frontend="fbank80",
+)
+
+
 class SpeakerEmbedder:
     """Extract speaker embeddings using an ONNX model.
 
@@ -690,8 +646,11 @@ class SpeakerEmbedder:
 
         self._session = ort.InferenceSession(onnx_path, providers=providers)
         self._input_name = self._session.get_inputs()[0].name
-        output_idx = self._entry.output_index if self._entry else 0
-        self._output_name = self._session.get_outputs()[output_idx].name
+        self._output_name = self._session.get_outputs()[self._spec.output_index].name
+
+    @property
+    def _spec(self) -> ModelEntry:
+        return self._entry or _PATH_MODEL
 
     @property
     def entry(self) -> Optional[ModelEntry]:
@@ -701,16 +660,12 @@ class SpeakerEmbedder:
     @property
     def sample_rate(self) -> int:
         """Expected audio sample rate in Hz."""
-        if self._entry:
-            return self._entry.sample_rate
-        return 16000
+        return self._spec.sample_rate
 
     @property
     def embed_dim(self) -> Optional[int]:
         """Embedding dimension, or None if loaded from a custom path."""
-        if self._entry:
-            return self._entry.embed_dim
-        return None
+        return self._entry.embed_dim if self._entry else None
 
     def embed(
         self, source: Union[str, np.ndarray], sample_rate: Optional[int] = None
@@ -734,62 +689,54 @@ class SpeakerEmbedder:
         """
         audio = load_audio(source, target_sr=self.sample_rate, sample_rate=sample_rate)
 
-        entry = self._entry
-        if entry is None or entry.frontend == "fbank80":
-            num_mel_bins = entry.num_mel_bins if entry else 80
-            frame_length_ms = entry.frame_length_ms if entry else 25.0
-            frame_shift_ms = entry.frame_shift_ms if entry else 10.0
+        spec = self._spec
+        if spec.frontend == "fbank80":
             feats = compute_fbank(
                 audio,
                 sample_rate=self.sample_rate,
-                num_mel_bins=num_mel_bins,
-                frame_length_ms=frame_length_ms,
-                frame_shift_ms=frame_shift_ms,
+                num_mel_bins=spec.num_mel_bins,
+                frame_length_ms=spec.frame_length_ms,
+                frame_shift_ms=spec.frame_shift_ms,
                 dither=0.0,
-                window=entry.window if entry else "hamming",
-                normalisation=entry.normalisation if entry else "cmn",
+                window=spec.window,
+                normalisation=spec.normalisation,
             )
-        elif entry.frontend == "raw":
-            feats = audio  # pass raw waveform directly
+        elif spec.frontend == "raw":
+            feats = audio
         else:
-            raise ValueError(f"Unknown frontend: {entry.frontend!r}")
+            raise ValueError(f"Unknown frontend: {spec.frontend!r}")
 
-        # Handle input shaping / transposition
-        if entry and entry.frontend == "raw":
+        if spec.frontend == "raw":
             feats_in = feats[np.newaxis, np.newaxis, :].astype(np.float32)
-        elif entry and entry.input_layout == "BFT":
+        elif spec.input_layout == "BFT":
             feats_in = feats.T[np.newaxis, :, :].astype(np.float32)
         else:
             feats_in = feats[np.newaxis, :, :].astype(np.float32)
 
-        # Build feed dict
         feed_dict = {self._input_name: feats_in}
-        if entry and entry.extra_feeds:
-            for name, value in entry.extra_feeds.items():
-                if value == "T":
-                    feed_dict[name] = np.array([feats.shape[0]], dtype=np.int64)
-                else:
-                    raise ValueError(f"Unknown extra_feed value: {value!r}")
+        for name, value in (spec.extra_feeds or {}).items():
+            if value != "T":
+                raise ValueError(f"Unknown extra_feed value: {value!r}")
+            feed_dict[name] = np.array([feats.shape[0]], dtype=np.int64)
 
         out = self._session.run([self._output_name], feed_dict)
         emb = out[0].ravel().astype(np.float32)
         if np.max(np.abs(audio), initial=0.0) < SILENCE_PEAK:
             return np.zeros_like(emb)
 
-        # L2 normalise
         norm = np.linalg.norm(emb)
         if norm > 0:
             emb /= norm
         return emb
 
     def cosine(self, a: np.ndarray, b: np.ndarray) -> float:
-        """Cosine similarity between two embeddings (instance method shortcut)."""
+        """Cosine similarity between two embeddings."""
         return cosine(a, b)
 
     @property
     def threshold(self) -> float:
         """Default cosine threshold of :meth:`verify` for this model."""
-        return self._entry.threshold if self._entry else 0.45
+        return self._spec.threshold
 
     def verify(
         self,
