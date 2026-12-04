@@ -1,11 +1,13 @@
 # speakeronnx
+<!-- agent-hint
+covers: what speakeronnx does, install, the quickstart, links into docs/
+source: speakeronnx/embedder.py, speakeronnx/__main__.py, pyproject.toml
+generated: no
+verify: python -c "import re,subprocess,sys;c,o=re.search(r'\`\`\`python\n(.*?)\`\`\`\n\nOutput:\n\n\`\`\`text\n(.*?)\`\`\`',open('README.md').read(),re.S).groups();sys.exit(subprocess.run([sys.executable,'-c',c],capture_output=True,text=True).stdout!=o)"
+see: docs/index.md
+-->
 
-Pure-onnxruntime speaker embedding library — no torch at runtime.
-
-Extract speaker embeddings, compute cosine similarity, and verify speaker identity
-using ONNX-exported models downloaded automatically from HuggingFace.
-
-**Model collection:** [OpenVoiceOS/speaker-embeddings-onnx](https://huggingface.co/collections/OpenVoiceOS/speaker-embeddings-onnx)
+speakeronnx computes speaker embeddings with `onnxruntime`, and compares them to verify a speaker. It needs no torch at runtime. It downloads each ONNX model from Hugging Face on first use, at a pinned commit.
 
 ## Install
 
@@ -13,129 +15,65 @@ using ONNX-exported models downloaded automatically from HuggingFace.
 pip install speakeronnx
 ```
 
-Optional high-quality resampling:
+`soxr` is an optional resampler. Without it, speakeronnx resamples with a Kaiser-windowed sinc filter in numpy. To use `soxr`:
+
 ```bash
 pip install speakeronnx soxr
 ```
 
-## Quick start
+## Quickstart
+
+The example cuts one 16 kHz clip of a speaker into two parts at 3.5 s. It compares the first part with the second part, and with a clip of a second speaker.
 
 ```python
-from speakeronnx import SpeakerEmbedder, cosine, verify
+from urllib.request import urlretrieve
+from speakeronnx import SpeakerEmbedder, verify
+from speakeronnx.embedder import load_audio
 
-embedder = SpeakerEmbedder(model="wespeaker-resnet34")
-
-alice1 = embedder.embed("alice_clip1.wav")
-alice2 = embedder.embed("alice_clip2.wav")
-bob    = embedder.embed("bob_clip1.wav")
-
-print(cosine(alice1, alice2))   # e.g. 0.82  — same speaker
-print(cosine(alice1, bob))      # e.g. 0.21  — different speaker
-
-ok, score = verify(alice1, alice2, threshold=0.45)
-print(ok, score)  # True 0.82
+clips = "https://raw.githubusercontent.com/TigreGotico/voiceclonnx/0078dec/demo/"
+aria, sonia = (load_audio(urlretrieve(f"{clips}reference_{name}.wav")[0]) for name in ("aria", "sonia"))
+embedder = SpeakerEmbedder("wespeaker-resnet34")
+first, second, other = (embedder.embed(x, sample_rate=16000) for x in (aria[:56000], aria[56000:], sonia))
+for pair in ((first, second), (first, other)):
+    same, score = verify(*pair)
+    print(same, round(score, 2))
 ```
 
-More examples in [`examples/`](examples/).
+Output:
 
-## CLI
+```text
+True 0.77
+False 0.19
+```
+
+`verify` accepts a pair when the cosine similarity is 0.45 or more.
+
+The same check from the shell:
 
 ```bash
-speakeronnx list                              # list available models
-speakeronnx embed clip.wav                    # extract embedding
-speakeronnx verify a.wav b.wav               # same-speaker check (exit 0/1)
-speakeronnx verify a.wav b.wav --threshold 0.5
-speakeronnx embed clip.wav --model wespeaker-ecapa512
+speakeronnx verify a.wav b.wav    # exit code 0 for the same speaker, 1 for a different speaker
 ```
-
-Full CLI reference in [`docs/cli.md`](docs/cli.md).
-
-## Models
-
-All 9 models are registered in `MODEL_REGISTRY` and downloaded on first use:
-
-| Alias | Embed dim | Frontend | License |
-|---|---|---|---|
-| `wespeaker-resnet34` | 256 | fbank80 | cc-by-4.0 |
-| `wespeaker-ecapa512` | 192 | fbank80 | cc-by-4.0 |
-| `wespeaker-resnet293` | 256 | fbank80 | cc-by-4.0 |
-| `campplus` | 512 | fbank80 | cc-by-4.0 |
-| `campplus-zh-en` | 192 | fbank80 | apache-2.0 |
-| `eres2net` | 192 | fbank80 | apache-2.0 |
-| `titanet-small` | 192 | fbank80 | cc-by-4.0 |
-| `titanet-large` | 192 | fbank80 | cc-by-4.0 |
-| `redimnet-b2` | 192 | raw | apache-2.0 |
-
-Full model comparison and selection guide in [`docs/models.md`](docs/models.md).
 
 ## Documentation
 
-| Document | Description |
+| Page | What you get there |
 |---|---|
-| [`docs/index.md`](docs/index.md) | Full getting-started guide |
-| [`docs/models.md`](docs/models.md) | Model comparison, selection, frontend/layout details |
-| [`docs/api.md`](docs/api.md) | Complete API reference |
-| [`docs/cli.md`](docs/cli.md) | CLI usage reference |
-| [`docs/frontend.md`](docs/frontend.md) | Feature frontend (fbank80 vs raw) technical details |
-| [`docs/advanced.md`](docs/advanced.md) | Custom models, GPU, threshold tuning |
+| [docs/index.md](docs/index.md) | The start page: install, quickstart, reading order |
+| [docs/models.md](docs/models.md) | The 13 registered models, their licences, and the `-v2` aliases |
+| [docs/api.md](docs/api.md) | The Python API |
+| [docs/cli.md](docs/cli.md) | The `speakeronnx` command |
+| [docs/frontend.md](docs/frontend.md) | The fbank80 and raw feature frontends |
+| [docs/advanced.md](docs/advanced.md) | Custom models, GPU, threshold calibration, audio input |
 
-## Examples
-
-| Script | Description |
-|---|---|
-| [`examples/basic_embedding.py`](examples/basic_embedding.py) | Extract embedding from a single WAV |
-| [`examples/verify_speakers.py`](examples/verify_speakers.py) | Verify two clips, try multiple thresholds |
-| [`examples/compare_models.py`](examples/compare_models.py) | Compare all models on same utterances |
-| [`examples/batch_enrollment.py`](examples/batch_enrollment.py) | Enroll speakers from directories, match unknown |
-| [`examples/custom_model.py`](examples/custom_model.py) | Load a custom ONNX model from disk |
-| [`examples/gpu_inference.py`](examples/gpu_inference.py) | CUDA / CoreML inference |
+The [`examples/`](examples/) folder holds scripts for embedding, verification, enrolment, custom models and GPU inference.
 
 ## Tests
 
 ```bash
-# Unit tests (mocked, no downloads, no network)
-pytest tests/test_unit.py tests/test_audio.py tests/test_frontend.py \
-      tests/test_embedder.py tests/test_cli.py tests/test_model_registry.py -v
-| Alias | HF repo | License | Embed dim | Description |
-|---|---|---|---|---|
-| `wespeaker-resnet34` | [Wespeaker/wespeaker-voxceleb-resnet34-LM](https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM) | cc-by-4.0 | 256 | ResNet34 r-vector, VoxCeleb2 Dev — **recommended default** |
-| `wespeaker-ecapa512` | [Wespeaker/wespeaker-ecapa-tdnn512-LM](https://huggingface.co/Wespeaker/wespeaker-ecapa-tdnn512-LM) | cc-by-4.0 | 192 | ECAPA-TDNN-512 x-vector, VoxCeleb2 Dev |
-| `wespeaker-resnet293` | [Wespeaker/wespeaker-voxceleb-resnet293-LM](https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet293-LM) | cc-by-4.0 | 256 | ResNet293 r-vector — highest accuracy, 28M params |
-| `campplus` | [csukuangfj/speaker-embedding-models](https://huggingface.co/csukuangfj/speaker-embedding-models) | cc-by-4.0 | 512 | CAM++ (D-TDNN backbone), VoxCeleb2 Dev |
-| `campplus-zh-en` | [csukuangfj/speaker-embedding-models](https://huggingface.co/csukuangfj/speaker-embedding-models) | apache-2.0 | 192 | 3D-Speaker CAM++ multilingual (zh+en) |
-| `eres2net` | [csukuangfj/speaker-embedding-models](https://huggingface.co/csukuangfj/speaker-embedding-models) | apache-2.0 | 192 | ERes2Net, VoxCeleb |
-| `titanet-small` | [csukuangfj/speaker-embedding-models](https://huggingface.co/csukuangfj/speaker-embedding-models) | cc-by-4.0 | 192 | NVIDIA NeMo TitaNet-small (~40 MB) |
-| `titanet-large` | [csukuangfj/speaker-embedding-models](https://huggingface.co/csukuangfj/speaker-embedding-models) | cc-by-4.0 | 192 | NVIDIA NeMo TitaNet-large (~101 MB) |
-| `redimnet-b2` | [OpenVoiceOS/redimnet-b2-vox2-onnx](https://huggingface.co/OpenVoiceOS/redimnet-b2-vox2-onnx) | apache-2.0 | 192 | ReDimNet b2 (1.8M params), raw audio input |
-
-# End-to-end tests (downloads models + generates TTS audio)
-pytest tests/test_e2e.py -v -s
+pytest tests/ --ignore=tests/test_e2e.py    # no model download
+pytest tests/test_e2e.py                    # downloads models
 ```
 
-Use `speakeronnx list` to print descriptions and metadata for all registered models.
+## Related projects
 
-## Feature frontend
-
-- **fbank80** models: 80-dim log-Mel filterbank with per-utterance CMN,
-  implemented in pure numpy. See [`docs/frontend.md`](docs/frontend.md).
-- **raw** models (redimnet-b2): raw 16 kHz waveform passed directly
-  to ONNX (internal MelSpectrogram in the model).
-
-## Audio requirements
-
-- Mono PCM WAV, any bit depth (8/16/24/32-bit int, 32-bit float)
-- Any sample rate (resampled internally to 16 kHz)
-- Stereo files are downmixed to mono
-- Minimum ~1 second; recommended enrollment 5–30 seconds per speaker
-
-## Dependencies
-
-- `onnxruntime`
-- `numpy`
-- `huggingface_hub`
-- `soxr` (optional, for high-quality resampling)
-
-## Project links
-
-- **GitHub:** [TigreGotico/speakeronnx](https://github.com/TigreGotico/speakeronnx)
-- **PyPI:** `pip install speakeronnx`
+[TigreGotico/speechonnxmetrics](https://github.com/TigreGotico/speechonnxmetrics) uses speakeronnx for its speaker-similarity metric.

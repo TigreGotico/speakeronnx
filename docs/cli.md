@@ -1,79 +1,73 @@
 # CLI reference
+<!-- agent-hint
+covers: the speakeronnx list, embed and verify commands, their flags, output and exit codes
+source: speakeronnx/__main__.py
+generated: no
+verify: speakeronnx list | head -7 | diff - <(sed -n '/^```text$/,/^```$/p' docs/cli.md | sed '1d' | head -7)
+see: api.md
+-->
+
+This page describes the `speakeronnx` command. Each subcommand loads one model. `--model` takes an alias from [models.md](models.md), and the default is `wespeaker-resnet34`.
 
 ## `speakeronnx list`
 
-List all available model aliases with metadata.
+Prints each registered model with its repo, file, licence, dimension, rate and description.
 
 ```bash
 speakeronnx list
 ```
 
-Example output:
+The first entry of the output:
 
-```
+```text
 wespeaker-resnet34
   HF repo  : Wespeaker/wespeaker-voxceleb-resnet34-LM
   File     : voxceleb_resnet34_LM.onnx
   License  : cc-by-4.0
   Embed dim: 256
   Samplerate: 16000 Hz
-  WeSpeaker ResNet34 r-vector, large-margin ...
-
-campplus
-  HF repo  : csukuangfj/speaker-embedding-models
-  File     : wespeaker_en_voxceleb_CAM++_LM.onnx
-  License  : cc-by-4.0
-  Embed dim: 512
-  Samplerate: 16000 Hz
-  ...
+  WeSpeaker ResNet34 r-vector, large-margin finetuned on VoxCeleb2 Dev (5994 speakers). 6.63M params. Recommended default for English/multilingual speaker verification.
 ```
+
+The description line is the `description` field of the model entry.
 
 ## `speakeronnx embed`
 
-Extract a speaker embedding from a WAV file.
+Computes the embedding of one WAV file, and prints its dimension and its norm.
 
 ```bash
-speakeronnx embed clip.wav
 speakeronnx embed clip.wav --model wespeaker-ecapa512
-speakeronnx embed clip.wav --model titanet-small --verbose
 ```
 
-Output:
-
-```
+```text
 dim=192  norm=1.000000
 ```
 
-With `--verbose`, the full embedding vector is printed.
+With `--verbose`, the command also prints the embedding as a Python list.
 
 ## `speakeronnx verify`
 
-Compare two WAV files for same-speaker verification.
+Compares two WAV files. The exit code is 0 for the same speaker and 1 for a different speaker.
 
 ```bash
-speakeronnx verify a.wav b.wav
-speakeronnx verify a.wav b.wav --threshold 0.5
-speakeronnx verify a.wav b.wav --model campplus
+speakeronnx verify aria.wav sonia.wav
 ```
 
-Output:
-
-```
-score=0.823456  threshold=0.450000  verdict=SAME
+```text
+score=0.199024  threshold=0.45  verdict=DIFFERENT
 ```
 
-Exit code: `0` for SAME, `1` for DIFFERENT. Useful in shell scripts.
+`--threshold` sets the cosine threshold. Without it, the command uses the threshold of the model entry.
 
-## Examples
+The exit code lets a shell script use the command:
 
 ```bash
-# Verify all clips in a directory against an enrollment
-for clip in ./test_clips/*.wav; do
-    if speakeronnx verify enrollment.wav "$clip"; then
-        echo "MATCH: $clip"
+for clip in clips/*.wav; do
+    if speakeronnx verify enrolment.wav "$clip"; then
+        echo "match: $clip"
     fi
 done
-
-# Extract embeddings for enrollment
-speakeronnx embed alice_enrollment.wav --model redimnet-b2 > alice_emb.json
 ```
+
+---
+[← API reference](api.md) · [Home](index.md) · [Feature frontend →](frontend.md)
