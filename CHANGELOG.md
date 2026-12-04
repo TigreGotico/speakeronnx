@@ -1,8 +1,8 @@
 # Changelog
 
-## [0.0.9a4](https://github.com/TigreGotico/speakeronnx/tree/0.0.9a4) (2026-12-04)
+## [0.0.9a5](https://github.com/TigreGotico/speakeronnx/tree/0.0.9a5) (2026-12-04)
 
-[Full Changelog](https://github.com/TigreGotico/speakeronnx/compare/0.0.9a3...0.0.9a4)
+[Full Changelog](https://github.com/TigreGotico/speakeronnx/compare/0.0.9a3...0.0.9a5)
 
 **Merged pull requests:**
 
