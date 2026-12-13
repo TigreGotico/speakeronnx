@@ -48,7 +48,7 @@ Registered model aliases and their HuggingFace sources:
 
 ``"redimnet-b2"``
     ReDimNet b2 (Reshape Dimensions Network, Interspeech 2024).
-    Source: OpenVoiceOS/redimnet-b2-vox2-onnx (apache-2.0).
+    Source: OpenVoiceOS-Model-Exports/redimnet-b2-vox2-onnx (apache-2.0).
     Embedding dim: 192. Compact 1.8M params. Accepts raw audio
     with internal frontend (72 mel bins, f_max=7600 Hz).
 
