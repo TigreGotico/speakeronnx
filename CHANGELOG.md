@@ -1,8 +1,20 @@
 # Changelog
 
+## [0.0.9a6](https://github.com/TigreGotico/speakeronnx/tree/0.0.9a6) (2026-12-13)
+
+[Full Changelog](https://github.com/TigreGotico/speakeronnx/compare/0.0.9a5...0.0.9a6)
+
+**Merged pull requests:**
+
+- chore: read the models from the OpenVoiceOS-Model-Exports org [\#55](https://github.com/TigreGotico/speakeronnx/pull/55) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.0.9a5](https://github.com/TigreGotico/speakeronnx/tree/0.0.9a5) (2026-12-04)
 
-[Full Changelog](https://github.com/TigreGotico/speakeronnx/compare/0.0.9a3...0.0.9a5)
+[Full Changelog](https://github.com/TigreGotico/speakeronnx/compare/0.0.9a4...0.0.9a5)
+
+## [0.0.9a4](https://github.com/TigreGotico/speakeronnx/tree/0.0.9a4) (2026-12-04)
+
+[Full Changelog](https://github.com/TigreGotico/speakeronnx/compare/0.0.9a3...0.0.9a4)
 
 **Merged pull requests:**
 
