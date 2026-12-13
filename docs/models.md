@@ -23,7 +23,7 @@ The library registers 13 models. `speakeronnx list` prints the full entry of eac
 | `eres2net` | 192 | fbank80 | BTF | apache-2.0 | [csukuangfj/speaker-embedding-models](https://huggingface.co/csukuangfj/speaker-embedding-models) |
 | `titanet-small` | 192 | fbank80 | BFT | cc-by-4.0 | [csukuangfj/speaker-embedding-models](https://huggingface.co/csukuangfj/speaker-embedding-models) |
 | `titanet-large` | 192 | fbank80 | BFT | cc-by-4.0 | [csukuangfj/speaker-embedding-models](https://huggingface.co/csukuangfj/speaker-embedding-models) |
-| `redimnet-b2` | 192 | raw | BTF | apache-2.0 | [OpenVoiceOS/redimnet-b2-vox2-onnx](https://huggingface.co/OpenVoiceOS/redimnet-b2-vox2-onnx) |
+| `redimnet-b2` | 192 | raw | BTF | apache-2.0 | [OpenVoiceOS-Model-Exports/redimnet-b2-vox2-onnx](https://huggingface.co/OpenVoiceOS-Model-Exports/redimnet-b2-vox2-onnx) |
 | `campplus-zh-en-v2` | 192 | fbank80 | BTF | apache-2.0 | [csukuangfj/speaker-embedding-models](https://huggingface.co/csukuangfj/speaker-embedding-models) |
 | `eres2net-v2` | 192 | fbank80 | BTF | apache-2.0 | [csukuangfj/speaker-embedding-models](https://huggingface.co/csukuangfj/speaker-embedding-models) |
 | `titanet-small-v2` | 192 | fbank80 | BFT | cc-by-4.0 | [csukuangfj/speaker-embedding-models](https://huggingface.co/csukuangfj/speaker-embedding-models) |
@@ -64,7 +64,7 @@ The TitaNet models also get a `length` input, an `int64` array that holds the fr
 |---|---|
 | [Wespeaker](https://huggingface.co/Wespeaker) models | cc-by-4.0 |
 | [csukuangfj/speaker-embedding-models](https://huggingface.co/csukuangfj/speaker-embedding-models) | cc-by-4.0 for `campplus` and TitaNet, apache-2.0 for `campplus-zh-en` and `eres2net` |
-| [OpenVoiceOS/redimnet-b2-vox2-onnx](https://huggingface.co/OpenVoiceOS/redimnet-b2-vox2-onnx) | apache-2.0 |
+| [OpenVoiceOS-Model-Exports/redimnet-b2-vox2-onnx](https://huggingface.co/OpenVoiceOS-Model-Exports/redimnet-b2-vox2-onnx) | apache-2.0 |
 
 ---
 [Home](index.md) · [API reference →](api.md)

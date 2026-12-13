@@ -184,7 +184,7 @@ MODEL_REGISTRY: Dict[str, ModelEntry] = {
     ),
     "redimnet-b2": ModelEntry(
         alias="redimnet-b2",
-        hf_repo="OpenVoiceOS/redimnet-b2-vox2-onnx",
+        hf_repo="OpenVoiceOS-Model-Exports/redimnet-b2-vox2-onnx",
         revision="5127cc45350579cafea037f82634c2be04ca712d",
         hf_file="redimnet_b2_vox2.onnx",
         license="apache-2.0",
