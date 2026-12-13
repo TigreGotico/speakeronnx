@@ -1,96 +1,67 @@
 # Feature frontend
+<!-- agent-hint
+covers: how compute_fbank makes fbank80 features, the window and normalisation per model, the raw frontend
+source: speakeronnx/embedder.py (compute_fbank, _mel_filterbank, SpeakerEmbedder.embed)
+generated: no
+verify: python -c "import inspect,sys;from speakeronnx.embedder import compute_fbank as f;p=inspect.signature(f).parameters;sys.exit([(k,v.default) for k,v in p.items() if k!='audio']!=[('sample_rate',16000),('num_mel_bins',80),('frame_length_ms',25.0),('frame_shift_ms',10.0),('dither',0.0),('window','hamming'),('normalisation','cmn'),('apply_cmn',None)])"
+see: models.md
+-->
 
-## Fbank80 (WeSpeaker-style)
+This page tells how speakeronnx makes the model input from a waveform. Twelve models use the fbank80 frontend. `redimnet-b2` uses the raw frontend.
 
-All models except `redimnet-b2` use 80-dim log-Mel filterbank features
-with per-utterance cepstral mean normalisation (CMN). This matches the
-WeSpeaker training pipeline exactly.
+## Fbank80
 
-### Processing steps
+`speakeronnx.embedder.compute_fbank` computes 80 log-Mel filterbank energies for each frame, in numpy. Each `ModelEntry` names its analysis window and its normalisation:
 
+| Models | Window | Normalisation | Source of the setting |
+|---|---|---|---|
+| `wespeaker-*`, `campplus` | Hamming | `cmn` | WeSpeaker `wespeaker/dataset/processor.py`, `compute_fbank` |
+| `campplus-zh-en-v2`, `eres2net-v2` | Povey | `cmn` | 3D-Speaker `speakerlab/process/processor.py`, `FBank` |
+| `titanet-small-v2`, `titanet-large-v2` | Hann | `per_feature` | ONNX metadata `window_type` and `feature_normalize_type` |
+| `campplus-zh-en`, `eres2net`, `titanet-small`, `titanet-large` | Hamming | `cmn` | None: these aliases keep the frontend of their stored embeddings |
+
+An alias never changes its frontend, because stored embeddings must stay comparable. A corrected frontend has its own alias with a higher `frontend_revision`.
+
+### Steps
+
+```mermaid
+flowchart TD
+    A[Waveform at 16 kHz] --> B[Pre-emphasis 0.97 on the whole signal]
+    B --> C[Frames of 25 ms, shift 10 ms]
+    C --> D[Window: Hamming, Hann or Povey]
+    D --> E[Power spectrum, FFT size the next power of 2 at or above the frame length]
+    E --> F[80 mel bins, 20 Hz to half the sample rate]
+    F --> G[Log energy]
+    G --> H[Normalisation per clip]
+    H --> I[Features, shape T x 80, float32]
 ```
-Raw waveform (16 kHz)
-        │
-        ▼
-Pre-emphasis (0.97)
-        │
-        ▼
-Framing: 25 ms windows, 10 ms shift
-        │
-        ▼
-Hamming window
-        │
-        ▼
-FFT (power spectrum)
-        │
-        ▼
-Mel filterbank (80 bins, 20–8000 Hz)
-        │
-        ▼
-Log(mel_power)
-        │
-        ▼
-Per-utterance CMN (subtract time-axis mean)
-        │
-        ▼
-Output: (T, 80) float32
-```
 
-### Implementation
+- `cmn` subtracts the mean of each bin over time.
+- `per_feature` also divides by the standard deviation of each bin plus 1e-5.
+- The Povey window is a Hann window raised to the power 0.85.
 
-The frontend is implemented in pure numpy in `speakeronnx.embedder.compute_fbank`.
-Key design decisions:
+The statistics come from the clip itself. The steps follow the Kaldi recipe in outline, but the frontend has no parity test against Kaldi. Kaldi removes the DC offset and pre-emphasises each frame. This frontend pre-emphasises the whole signal and keeps the DC offset.
 
-- **No librosa/soundfile** — zero external audio processing dependencies.
-- **Filterbank caching** — the mel filterbank matrix is computed once and
-  cached per `(num_mel_bins, n_fft, sample_rate)` key.
-- **CMN at inference** — WeSpeaker eval pipeline uses per-utterance CMN,
-  not speaker-level or global statistics.
-- **Dither disabled** — `dither=0.0` during inference matches WeSpeaker eval.
+The mel filterbank matrix is computed once for each `(num_mel_bins, n_fft, sample_rate)` key and kept in memory.
 
-### Parameters
+### Parameters of `compute_fbank`
 
-| Parameter | Default | Description |
+| Parameter | Default | Value |
 |---|---|---|
-| `num_mel_bins` | 80 | Number of mel filterbank channels |
-| `frame_length_ms` | 25.0 | Frame length in milliseconds |
-| `frame_shift_ms` | 10.0 | Frame shift / hop size |
-| `low_freq` | 20 Hz | Lowest frequency for mel filterbank |
-| `high_freq` | 8000 Hz | Highest frequency (nyquist) |
+| `sample_rate` | 16000 | Rate of the waveform in Hz |
+| `num_mel_bins` | 80 | Number of mel bins |
+| `frame_length_ms` | 25.0 | Frame length in ms |
+| `frame_shift_ms` | 10.0 | Frame shift in ms |
+| `dither` | 0.0 | Gaussian noise added before pre-emphasis. `embed()` always uses 0.0 |
+| `window` | `"hamming"` | `"hamming"`, `"hann"` or `"povey"` |
+| `normalisation` | `"cmn"` | `"cmn"`, `"per_feature"` or `None` |
+| `apply_cmn` | `None` | Deprecated, keyword only. `True` means `normalisation="cmn"`, `False` means `normalisation=None` |
 
-## Raw frontend
+The low edge of the filterbank (20 Hz) and the high edge (half the sample rate) are fixed in the code.
 
-`redimnet-b2` uses a `"raw"` frontend that passes the waveform directly
-to the ONNX model, which contains an internal MelSpectrogram layer.
+## Raw
 
-### Processing steps
+`redimnet-b2` takes the waveform at 16 kHz, with the shape `[1, 1, samples]`. The ONNX graph computes its own mel spectrogram. speakeronnx applies no pre-emphasis and no normalisation to it. The registry description of the model gives the settings of that spectrogram: 72 mel bins and `f_max` 7600 Hz.
 
-```
-Raw waveform (16 kHz)
-        │
-        ▼
-Add channel dims: [1, 1, T]
-        │
-        ▼
-ONNX model internal MelSpectrogram
-(72 mel bins, f_max=7600 Hz, n_fft=512, hop_length=128)
-        │
-        ▼
-Output: (1, 192) embedding
-```
-
-No pre-emphasis, CMN, or external feature extraction is applied.
-The model's internal frontend handles everything.
-
-### Comparison
-
-| Aspect | Fbank80 | Raw (ReDimNet) |
-|---|---|---|
-| External deps | None (pure numpy) | None (pure numpy) |
-| Pre-emphasis | 0.97 | Internal to model |
-| Mel bins | 80 | 72 |
-| Freq range | 20–8000 Hz | 0–7600 Hz |
-| CMN | Per-utterance | None |
-| Frame length | 25 ms | ~32 ms (n_fft=512) |
-| Frame shift | 10 ms | 8 ms (hop=128 at 16 kHz) |
-| N_FFT | Adaptive (next power of 2 ≥ frame_length) | 512 (fixed in model) |
+---
+[← CLI reference](cli.md) · [Home](index.md) · [Advanced usage →](advanced.md)
