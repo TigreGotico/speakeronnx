@@ -1,6 +1,11 @@
 name: Export Sortformer
 
 on:
+  pull_request:
+    paths:
+      - .github/workflows/export.yml
+      - conversion/export_sortformer.py
+      - speakeronnx/diarizer.py
   workflow_dispatch:
     inputs:
       model:
@@ -30,9 +35,9 @@ jobs:
       - name: Export and check the parity
         env:
           PYTHONPATH: ${{ github.workspace }}
-        run: .export-venv/bin/python conversion/export_sortformer.py --model "${{ inputs.model }}" --out out
+        run: .export-venv/bin/python conversion/export_sortformer.py --model "${{ inputs.model || 'sortformer-4spk-v2' }}" --out out
       - uses: actions/upload-artifact@v4
         with:
-          name: onnx-${{ inputs.model }}
+          name: onnx-${{ inputs.model || 'sortformer-4spk-v2' }}
           path: out/*.onnx
           if-no-files-found: error
