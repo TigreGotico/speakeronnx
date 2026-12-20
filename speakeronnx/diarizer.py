@@ -39,7 +39,7 @@ WEAK_BOOST_RATE = 1.5
 MIN_POS_SCORES_RATE = 0.5
 MAX_INDEX = 99999
 
-# The Hub repo with the exported step graphs does not exist yet.
+# The Hub repo with the exported step graphs is empty until the upload.
 _HF_REPO = "OpenVoiceOS-Model-Exports/sortformer-onnx"
 _HF_REVISION: str | None = None
 
