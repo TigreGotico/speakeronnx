@@ -44,6 +44,8 @@ The post-processing of `segments` has three rules:
 2. A gap of less than `min_gap` seconds (default 0.25) inside one voice is closed.
 3. A turn shorter than `min_turn` seconds (default 0.25) is dropped.
 
+The rules count whole 80 ms frames. A gap of exactly `min_gap` stays open, and a turn of exactly `min_turn` stays. For example, `min_gap=0.56` closes gaps of 6 frames or fewer, and keeps a gap of 7 frames.
+
 Turns of different voices can overlap in time.
 
 ## Streaming settings
@@ -58,6 +60,8 @@ The model reads the audio in chunks. A `StreamingConfig` sets the sizes in 80 ms
 | `update_period` | 300 | Frames that move from the FIFO to the speaker cache |
 | `spkcache_len` | 188 | Frames of the speaker cache |
 
+`StreamingConfig` raises `ValueError` for a value that is not an integer, or that is below the limit of NeMo: `chunk_len` and `update_period` at least 1, `right_context` and `fifo_len` at least 0, `spkcache_len` at least 16.
+
 The default outputs 27.2 s of activity per step (340 frames). A step reads about 30.5 s of audio: the chunk, 40 frames of right context and one frame of left context. Smaller chunks give a lower latency and a higher cost. The model card of the NVIDIA model lists other settings.
 
 ## How it works
@@ -67,14 +71,21 @@ The ONNX file holds one streaming step: the pre-encoder, the FastConformer encod
 Three parts run in numpy, in `speakeronnx/diarizer.py`:
 
 - `log_mel` makes 128 log-mel features per 10 ms: pre-emphasis 0.97, a centred 512-point STFT with a 400-sample Hann window, the Slaney filterbank, and `log(x + 2**-24)`.
-- `SortformerDiarizer.activity_from_features` runs the streaming loop. It cuts the features into chunks with one frame of left context, runs the step, and keeps the output of the chunk. It moves frames from the FIFO to the speaker cache.
+- `SortformerDiarizer.activity_from_features` runs the streaming loop. It cuts the features into chunks with one frame of left context, runs the step, and keeps the output of the chunk. It moves frames from the FIFO to the speaker cache. Until the first compression, the cache predictions are those of the current step. After it, they are those that the compression kept. NeMo does the same.
 - `compress_spkcache` keeps the 188 most informative frames when the cache is full.
 
 ## Export
 
-`conversion/export_sortformer.py` makes the ONNX file from the `.nemo` file. It needs torch and NeMo, which are not runtime dependencies. The workflow `.github/workflows/export.yml` runs it on GitHub with the input `model`, and uploads the `.onnx` file as an Actions artifact.
+`conversion/export_sortformer.py` makes the ONNX file from the `.nemo` file. It needs torch and NeMo, which are not runtime dependencies. The workflow `.github/workflows/export.yml` runs it with CPU torch 2.9.1 and NeMo 3.1.0. It runs on a pull request that changes the diarizer, the script or the workflow, and on a manual start with the input `model`. It uploads the `.onnx` file as an Actions artifact, and nothing to the Hub.
 
-The script prints two parity numbers: the maximum difference of the mel features against the NeMo preprocessor, and the maximum difference of the activity against `SortformerEncLabelModel.diarize`. It checks the offline setting and a low-latency setting, on 60 s of speech.
+The script checks the parity against NeMo on 60 s of speech:
+
+| Check | Limit |
+|---|---|
+| Mel features against the NeMo preprocessor | max abs diff 2e-3, same frame count |
+| Activity against `SortformerEncLabelModel.diarize`, offline and low-latency settings | max abs diff 2e-2, same frame count, no cell on the other side of 0.5 |
+
+The script exits with status 1 when a check is outside its limit.
 
 ## Models and licences
 
@@ -83,3 +94,6 @@ The script prints two parity numbers: the maximum difference of the mel features
 | `sortformer-4spk-v2` | [nvidia/diar_streaming_sortformer_4spk-v2](https://huggingface.co/nvidia/diar_streaming_sortformer_4spk-v2) | CC-BY-4.0 | 4 | Registered |
 
 The model [nvidia/Nemotron-3-Diarization](https://huggingface.co/nvidia/Nemotron-3-Diarization) (OpenMDW 1.1) is not registered. It is a different configuration of the same NeMo class: it labels 8 voices, it gives one frame per 10 ms, and it has a high-resolution output with an extra activity head. The loop of this library handles 4 voices and 80 ms frames.
+
+---
+[← Feature frontend](frontend.md) · [Home](index.md) · [Advanced usage →](advanced.md)
