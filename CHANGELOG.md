@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.0a2](https://github.com/TigreGotico/speakeronnx/tree/0.1.0a2) (2026-12-20)
+
+[Full Changelog](https://github.com/TigreGotico/speakeronnx/compare/0.1.0a1...0.1.0a2)
+
+**Merged pull requests:**
+
+- chore: pin the sortformer-onnx revision [\#59](https://github.com/TigreGotico/speakeronnx/pull/59) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.1.0a1](https://github.com/TigreGotico/speakeronnx/tree/0.1.0a1) (2026-12-20)
 
 [Full Changelog](https://github.com/TigreGotico/speakeronnx/compare/0.0.9a6...0.1.0a1)
