@@ -141,11 +141,17 @@ def main():
     print(f"exported {onnx_path} ({onnx_path.stat().st_size / 1e6:.0f} MB)")
 
     for name, cfg in SETTINGS.items():
-        activity, _ = SortformerDiarizer.from_path(str(onnx_path), cfg).activity(audio, 16000)
-        diff = np.abs(activity - reference[name])
-        print(f"parity {name}: frames {activity.shape[0]} vs {reference[name].shape[0]}, "
-              f"max abs diff {diff.max():.3e}, mean abs diff {diff.mean():.3e}, "
-              f"frames above 0.5 that differ {int(((activity > 0.5) != (reference[name] > 0.5)).sum())}")
+        diarizer = SortformerDiarizer.from_path(str(onnx_path), cfg)
+        activity, _ = diarizer.activity(audio, 16000)
+        # The same loop on the features of NeMo shows how much of the difference the mel front-end causes.
+        from_nemo = diarizer.activity_from_features(theirs.astype(np.float32))
+        for label, result in (("numpy mel", activity), ("NeMo mel", from_nemo)):
+            diff = np.abs(result - reference[name])
+            frame, voice = np.unravel_index(diff.argmax(), diff.shape)
+            print(f"parity {name} ({label}): frames {result.shape[0]} vs {reference[name].shape[0]}, "
+                  f"max abs diff {diff.max():.3e} at frame {frame} voice {voice}, "
+                  f"mean abs diff {diff.mean():.3e}, frames with diff above 0.01: {int((diff.max(axis=1) > 0.01).sum())}, "
+                  f"cells above 0.5 that differ {int(((result > 0.5) != (reference[name] > 0.5)).sum())}")
 
 
 if __name__ == "__main__":
