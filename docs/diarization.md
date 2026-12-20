@@ -24,7 +24,7 @@ for start, end, voice in diarizer.segments("meeting.wav"):
     print(f"{start:7.2f} {end:7.2f} voice {voice}")
 ```
 
-`load_diarizer` needs the ONNX files in the Hugging Face repo `OpenVoiceOS-Model-Exports/sortformer-onnx`. While that repo holds no files, `load_diarizer` raises `RuntimeError`. Export the file yourself (see below) and open it with `SortformerDiarizer.from_path("diar_streaming_sortformer_4spk-v2.onnx")`.
+`load_diarizer` downloads the ONNX file from the Hugging Face repo [`OpenVoiceOS-Model-Exports/sortformer-onnx`](https://huggingface.co/OpenVoiceOS-Model-Exports/sortformer-onnx) at the pinned commit `16237c6c0022129619d20c8486f611a20ba2d77b`. The file goes in the Hugging Face cache. To use a file that you exported yourself (see below), open it with `SortformerDiarizer.from_path("diar_streaming_sortformer_4spk-v2.onnx")`.
 
 ## API
 
@@ -76,7 +76,7 @@ Three parts run in numpy, in `speakeronnx/diarizer.py`:
 
 ## Export
 
-`conversion/export_sortformer.py` makes the ONNX file from the `.nemo` file. It needs torch and NeMo, which are not runtime dependencies. The workflow `.github/workflows/export.yml` runs it with CPU torch 2.9.1 and NeMo 3.1.0. It runs on a pull request that changes the diarizer, the script or the workflow, and on a manual start with the input `model`. It uploads the `.onnx` file as an Actions artifact, and nothing to the Hub.
+`conversion/export_sortformer.py` makes the ONNX file from the `.nemo` file. It needs torch and NeMo, which are not runtime dependencies. The workflow `.github/workflows/export.yml` runs it with CPU torch 2.9.1 and NeMo 3.1.0. It runs on a pull request that changes the diarizer, the script or the workflow, and on a manual start with the input `model`. It uploads the `.onnx` file as an Actions artifact, and nothing to the Hub. The file in the Hub repo comes from the artifact of run [50664431646](https://github.com/TigreGotico/speakeronnx/actions/runs/50664431646). That run exported revision `84edd514b8ef68004c10086918cd62f2148cbd59` of the NVIDIA model.
 
 The script checks the parity against NeMo on 60 s of speech:
 

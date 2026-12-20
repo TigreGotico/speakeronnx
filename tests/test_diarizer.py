@@ -264,18 +264,16 @@ def test_the_mel_scale_is_slaney():
     np.testing.assert_allclose(diarizer._mel_to_hz(np.array([0.0, 15.0, 42.0])), hz)
 
 
-def test_load_diarizer_names_the_missing_hub_repo():
-    with pytest.raises(RuntimeError, match="OpenVoiceOS-Model-Exports/sortformer-onnx"):
-        load_diarizer("sortformer-4spk-v2")
+def test_load_diarizer_rejects_an_unknown_alias():
     with pytest.raises(KeyError):
         load_diarizer("nemotron-3-diarization")
 
 
 def test_load_diarizer_downloads_the_pinned_file(monkeypatch):
     seen = {}
-    monkeypatch.setattr(diarizer, "_HF_REVISION", "a" * 40)
     monkeypatch.setattr(diarizer, "hf_hub_download", lambda **kw: seen.update(kw) or "/fake.onnx")
     monkeypatch.setattr(SortformerDiarizer, "from_path", classmethod(lambda cls, path, *a: path))
     assert load_diarizer() == "/fake.onnx"
     assert seen == {"repo_id": "OpenVoiceOS-Model-Exports/sortformer-onnx",
-                    "filename": "diar_streaming_sortformer_4spk-v2.onnx", "revision": "a" * 40}
+                    "filename": "diar_streaming_sortformer_4spk-v2.onnx",
+                    "revision": "16237c6c0022129619d20c8486f611a20ba2d77b"}
