@@ -54,4 +54,5 @@ Read the pages in this order:
 | [api.md](api.md) | `SpeakerEmbedder`, `cosine`, `verify`, `ModelEntry` and `load_audio` |
 | [cli.md](cli.md) | The `speakeronnx list`, `embed` and `verify` commands |
 | [frontend.md](frontend.md) | How the fbank80 and raw frontends make the model input |
+| [diarization.md](diarization.md) | The Sortformer speaker diarizer, its 4-voice limit, segments and the export |
 | [advanced.md](advanced.md) | Custom ONNX files, GPU providers, threshold calibration, audio input |

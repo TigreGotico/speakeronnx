@@ -65,4 +65,4 @@ When `soxr` is installed, speakeronnx resamples with `soxr` at quality `"HQ"`. W
 `huggingface_hub` downloads the models into its cache. The `HF_HOME` variable sets the cache root. The default root is `~/.cache/huggingface`.
 
 ---
-[← Feature frontend](frontend.md) · [Home](index.md)
+[← Speaker diarization](diarization.md) · [Home](index.md)

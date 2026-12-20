@@ -64,4 +64,4 @@ The low edge of the filterbank (20 Hz) and the high edge (half the sample rate) 
 `redimnet-b2` takes the waveform at 16 kHz, with the shape `[1, 1, samples]`. The ONNX graph computes its own mel spectrogram. speakeronnx applies no pre-emphasis and no normalisation to it. The registry description of the model gives the settings of that spectrogram: 72 mel bins and `f_max` 7600 Hz.
 
 ---
-[← CLI reference](cli.md) · [Home](index.md) · [Advanced usage →](advanced.md)
+[← CLI reference](cli.md) · [Home](index.md) · [Speaker diarization →](diarization.md)
