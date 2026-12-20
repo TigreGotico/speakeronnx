@@ -27,8 +27,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      # Stable releases only: torch, numpy and NeMo resolve to tested versions.
-      UV_PRERELEASE: disallow
+      # uv's default takes a pre-release only where a pin asks for one: NeMo 3.1.0
+      # pins lhotse 2.0.0a6, and torch and numpy stay on stable releases.
+      UV_PRERELEASE: if-necessary-or-explicit
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
