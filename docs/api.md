@@ -119,9 +119,6 @@ A dataclass with these fields:
 
 `entry.download()` downloads the ONNX file with `huggingface_hub` at `revision`, and returns the local path. The file goes in the Hugging Face cache.
 
----
-[← Models](models.md) · [Home](index.md) · [CLI reference →](cli.md)
-
 ## `load_diarizer()` and `SortformerDiarizer`
 
 ```python
@@ -129,3 +126,6 @@ load_diarizer(alias: str = "sortformer-4spk-v2", config: StreamingConfig = Strea
 ```
 
 `SortformerDiarizer` gives the speaker activity of a recording, with at most 4 voices, and the speaker turns. See [diarization.md](diarization.md).
+
+---
+[← Models](models.md) · [Home](index.md) · [CLI reference →](cli.md)

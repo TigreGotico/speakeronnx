@@ -58,7 +58,7 @@ The model reads the audio in chunks. A `StreamingConfig` sets the sizes in 80 ms
 | `update_period` | 300 | Frames that move from the FIFO to the speaker cache |
 | `spkcache_len` | 188 | Frames of the speaker cache |
 
-The default reads 27.2 s of audio at a time. Smaller chunks give a lower latency and a higher cost. The model card of the NVIDIA model lists other settings.
+The default outputs 27.2 s of activity per step (340 frames). A step reads about 30.5 s of audio: the chunk, 40 frames of right context and one frame of left context. Smaller chunks give a lower latency and a higher cost. The model card of the NVIDIA model lists other settings.
 
 ## How it works
 

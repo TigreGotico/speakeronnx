@@ -69,6 +69,14 @@ class StreamingConfig:
     update_period: int = 300
     spkcache_len: int = 188
 
+    def __post_init__(self):
+        minimum = {"chunk_len": 1, "right_context": 0, "fifo_len": 0, "update_period": 1,
+                   "spkcache_len": (1 + SIL_FRAMES_PER_VOICE) * N_VOICES}
+        for name, low in minimum.items():
+            value = getattr(self, name)
+            if not isinstance(value, int) or value < low:
+                raise ValueError(f"{name} must be an integer of at least {low}, got {value!r}")
+
 DEFAULT_CONFIG = StreamingConfig()
 
 
@@ -208,7 +216,7 @@ class SortformerDiarizer:
         An ``onnxruntime.InferenceSession`` of the step graph.
     config:
         The streaming settings. The default is the offline setting, which
-        reads 27.2 s of audio at a time.
+        outputs 27.2 s per step and reads about 30.5 s of features.
     """
 
     def __init__(self, session, config: StreamingConfig = DEFAULT_CONFIG):
@@ -249,6 +257,7 @@ class SortformerDiarizer:
         spkcache = np.zeros((0, EMB_DIM), dtype=np.float32)
         fifo = np.zeros((0, EMB_DIM), dtype=np.float32)
         spkcache_preds = None
+        compressed = False
         mean_sil = np.zeros(EMB_DIM, dtype=np.float32)
         n_sil = 0
         outputs = [np.zeros((0, N_VOICES), dtype=np.float32)]
@@ -281,11 +290,12 @@ class SortformerDiarizer:
                     mean_sil = (total / max(n_sil, 1)).astype(np.float32)
                 fifo = fifo[pop:]
                 spkcache = np.concatenate([spkcache, pop_embs])
-                kept = preds[:n_spk] if spkcache_preds is None else spkcache_preds
+                kept = spkcache_preds if compressed else preds[:n_spk]
                 spkcache_preds = np.concatenate([kept, pop_preds])
                 if len(spkcache) > cfg.spkcache_len:
                     spkcache, spkcache_preds = compress_spkcache(
                         spkcache, spkcache_preds, mean_sil, cfg.spkcache_len)
+                    compressed = True
             outputs.append(chunk_preds)
         return np.concatenate(outputs)[:math.ceil(n_feat / SUBSAMPLING)]
 
@@ -315,7 +325,7 @@ def segments_from_activity(activity: np.ndarray, threshold: float = 0.5,
         edges = np.diff(np.concatenate([[0], active[:, voice].astype(np.int8), [0]]))
         merged: list[list[int]] = []
         for a, b in zip(np.where(edges == 1)[0], np.where(edges == -1)[0]):
-            if merged and a - merged[-1][1] < min_gap / FRAME_SECONDS:
+            if merged and (a - merged[-1][1]) * FRAME_SECONDS < min_gap:
                 merged[-1][1] = int(b)
             else:
                 merged.append([int(a), int(b)])
