@@ -119,6 +119,86 @@ def test_compress_keeps_the_best_frame_of_each_voice_and_fills_the_rest_with_sil
     assert not cache_preds[4:].any()
 
 
+class CacheReadingStep(FakeStep):
+    """A fake whose predictions read the speaker cache, as the real graph does.
+
+    A cache row is speech of one voice (the largest of its first 4 dims), with a
+    probability that the current chunk sets, so it changes at each step. The
+    chunk rows add the mean of the cache. ``fresh`` holds the cache predictions
+    of each call.
+    """
+
+    def __init__(self):
+        super().__init__()
+        self.fresh = []
+
+    def run(self, names, feeds):
+        preds, embs, n_enc = super().run(names, feeds)
+        chunk, spk = feeds["chunk"][0], feeds["spkcache"][0]
+        preds = preds[0].copy()
+        n_spk = len(spk)
+        preds[:n_spk] = 0.0
+        preds[np.arange(n_spk), spk[:, :4].argmax(axis=1)] = 0.55 + 0.4 * chunk[:, 4].mean()
+        if n_spk:
+            preds[n_spk:] += 0.1 * spk[:, :4].mean(axis=0)
+        self.fresh.append(preds[:n_spk].copy())
+        return [preds[None], embs, n_enc]
+
+
+def test_the_cache_predictions_are_fresh_until_the_first_compression(monkeypatch):
+    # NeMo's streaming_update gives the first compression the predictions of
+    # the current step for the cache rows, and later compressions the
+    # predictions that the compression before kept.
+    step = CacheReadingStep()
+    seen = []
+
+    def spy(emb, preds, mean_sil, spkcache_len):
+        cache, cache_preds = compress_spkcache(emb, preds, mean_sil, spkcache_len)
+        seen.append((len(step.fresh), preds.copy(), cache_preds))
+        return cache, cache_preds
+
+    monkeypatch.setattr(diarizer, "compress_spkcache", spy)
+    cfg = StreamingConfig(chunk_len=2, right_context=0, fifo_len=4, update_period=4, spkcache_len=16)
+    SortformerDiarizer(step, cfg).activity_from_features(feats_of(240))
+
+    # 4 frames move to the cache at calls 3, 5, 7 and 9; call 11 brings it to 20 > 16.
+    assert [call for call, _, _ in seen] == [11, 13, 15]
+    call, first_input, first_kept = seen[0]
+    np.testing.assert_array_equal(first_input[:16], step.fresh[call - 1])
+    assert first_kept.max() > 0.5  # the compression kept speech frames
+    _, second_input, _ = seen[1]
+    np.testing.assert_array_equal(second_input[:16], first_kept)
+    assert not np.array_equal(second_input[:16], step.fresh[seen[1][0] - 1])
+
+
+@pytest.mark.parametrize("field, value", [
+    ("chunk_len", 0), ("chunk_len", -3), ("chunk_len", 2.5), ("chunk_len", True),
+    ("update_period", 0), ("right_context", -1), ("fifo_len", -1), ("spkcache_len", 15),
+])
+def test_streaming_config_refuses_sizes_below_the_nemo_limits(field, value):
+    with pytest.raises(ValueError, match=field):
+        StreamingConfig(**{field: value})
+
+
+def test_streaming_config_accepts_the_smallest_valid_sizes():
+    cfg = StreamingConfig(chunk_len=1, right_context=0, fifo_len=0, update_period=1, spkcache_len=16)
+    assert cfg.spkcache_len == 16
+
+
+def test_gap_and_turn_limits_that_are_a_multiple_of_80_ms_are_exact():
+    a = np.zeros((40, 4), dtype=np.float32)
+    a[0:3, 0] = 0.9           # 3 frames, a gap of 7 frames = 0.56 s, then 4 frames
+    a[10:14, 0] = 0.9
+    a[20:27, 1] = 0.9         # 7 frames = 0.56 s
+    # A gap of exactly min_gap stays open, and a turn of exactly min_turn stays.
+    assert segments_from_activity(a, min_gap=0.56, min_turn=0.56) == [(1.6, 2.16, 1)]
+    assert segments_from_activity(a, min_gap=0.56, min_turn=0.24) == [
+        (0.0, 0.24, 0), (0.8, 1.12, 0), (1.6, 2.16, 1)]
+    assert segments_from_activity(a, min_gap=0.57, min_turn=0.24) == [
+        (0.0, 1.12, 0), (1.6, 2.16, 1)]
+    assert segments_from_activity(a, min_gap=0.56, min_turn=0.57) == []
+
+
 def activity_matrix():
     a = np.zeros((40, 4), dtype=np.float32)
     a[2:10, 0] = 0.9
