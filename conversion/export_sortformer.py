@@ -10,7 +10,11 @@ the speaker cache and the FIFO as explicit inputs. The mel front-end and the cac
 update are not in the graph. speakeronnx.diarizer runs them in numpy.
 
 The parity check compares the activity of ``model.diarize`` with the activity of
-the numpy loop over the ONNX graph, for 60 s of audio and two streaming settings.
+the numpy loop over the ONNX graph, for 60 s of audio and two streaming settings,
+and the numpy mel features with the NeMo preprocessor. The script exits with
+status 1 when a number is above its limit (MEL_MAX_DIFF, ACTIVITY_MAX_DIFF), when
+the frame counts differ, or when a cell is on one side of 0.5 in one result and
+on the other side in the other.
 """
 import argparse
 import urllib.request
@@ -31,6 +35,10 @@ SETTINGS = {
                                    update_period=144, spkcache_len=188),
 }
 SAMPLES = "https://cdn-media.huggingface.co/speech_samples/sample{}.flac"
+# Limits of the parity check. The float32 mel and the onnxruntime kernels give
+# differences of about 4e-4 in the features and 6e-3 in the activity.
+MEL_MAX_DIFF = 2e-3
+ACTIVITY_MAX_DIFF = 2e-2
 
 
 def load_audio_60s(paths):
@@ -132,8 +140,12 @@ def main():
                                             length=torch.tensor([len(audio)]))
     theirs = feats[0, :, :int(lengths[0])].T.numpy()
     ours = log_mel(audio)
-    print(f"mel front-end: frames {theirs.shape[0]} vs {ours.shape[0]}, "
-          f"max abs diff {np.abs(theirs - ours[:len(theirs)]).max():.3e}")
+    failures = []
+    mel_diff = np.abs(theirs - ours[:len(theirs)]).max()
+    print(f"mel front-end: frames {theirs.shape[0]} vs {ours.shape[0]}, max abs diff {mel_diff:.3e} "
+          f"(limit {MEL_MAX_DIFF:.0e})")
+    if theirs.shape != ours.shape or not mel_diff <= MEL_MAX_DIFF:
+        failures.append(f"mel front-end: shape {ours.shape} vs {theirs.shape}, max abs diff {mel_diff:.3e}")
 
     set_streaming(model, SETTINGS["offline"])
     export_step(model, onnx_path)
@@ -146,12 +158,23 @@ def main():
         # The same loop on the features of NeMo shows how much of the difference the mel front-end causes.
         from_nemo = diarizer.activity_from_features(theirs.astype(np.float32))
         for label, result in (("numpy mel", activity), ("NeMo mel", from_nemo)):
+            check = f"parity {name} ({label})"
+            if result.shape != reference[name].shape:
+                failures.append(f"{check}: shape {result.shape} vs {reference[name].shape}")
+                continue
             diff = np.abs(result - reference[name])
             frame, voice = np.unravel_index(diff.argmax(), diff.shape)
-            print(f"parity {name} ({label}): frames {result.shape[0]} vs {reference[name].shape[0]}, "
-                  f"max abs diff {diff.max():.3e} at frame {frame} voice {voice}, "
+            flipped = int(((result > 0.5) != (reference[name] > 0.5)).sum())
+            print(f"{check}: frames {result.shape[0]} vs {reference[name].shape[0]}, "
+                  f"max abs diff {diff.max():.3e} at frame {frame} voice {voice} (limit {ACTIVITY_MAX_DIFF:.0e}), "
                   f"mean abs diff {diff.mean():.3e}, frames with diff above 0.01: {int((diff.max(axis=1) > 0.01).sum())}, "
-                  f"cells above 0.5 that differ {int(((result > 0.5) != (reference[name] > 0.5)).sum())}")
+                  f"cells above 0.5 that differ {flipped}")
+            if not diff.max() <= ACTIVITY_MAX_DIFF or flipped:
+                failures.append(f"{check}: max abs diff {diff.max():.3e}, {flipped} cells cross 0.5")
+
+    if failures:
+        raise SystemExit("parity FAILED:\n" + "\n".join(failures))
+    print("parity passed: every check is inside its limit")
 
 
 if __name__ == "__main__":
