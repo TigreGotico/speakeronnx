@@ -15,10 +15,20 @@ on:
           - sortformer-4spk-v2
         default: sortformer-4spk-v2
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
 jobs:
   export:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    env:
+      # Stable releases only: torch, numpy and NeMo resolve to tested versions.
+      UV_PRERELEASE: disallow
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -30,7 +40,7 @@ jobs:
         run: |
           uv venv .export-venv
           uv pip install -p .export-venv/bin/python --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple "torch==2.9.1"
-          uv pip install -p .export-venv/bin/python "nemo_toolkit[asr]" onnx soundfile cython packaging
+          uv pip install -p .export-venv/bin/python "nemo_toolkit[asr]==3.1.0" onnx soundfile cython packaging
           uv pip install -p .export-venv/bin/python numpy onnxruntime huggingface_hub
       - name: Export and check the parity
         env:
