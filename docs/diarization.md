@@ -24,7 +24,7 @@ for start, end, voice in diarizer.segments("meeting.wav"):
     print(f"{start:7.2f} {end:7.2f} voice {voice}")
 ```
 
-`load_diarizer` needs the ONNX files in the Hugging Face repo `OpenVoiceOS-Model-Exports/sortformer`. While that repo does not exist, `load_diarizer` raises `RuntimeError`. Export the file yourself (see below) and open it with `SortformerDiarizer.from_path("diar_streaming_sortformer_4spk-v2.onnx")`.
+`load_diarizer` needs the ONNX files in the Hugging Face repo `OpenVoiceOS-Model-Exports/sortformer-onnx`. While that repo holds no files, `load_diarizer` raises `RuntimeError`. Export the file yourself (see below) and open it with `SortformerDiarizer.from_path("diar_streaming_sortformer_4spk-v2.onnx")`.
 
 ## API
 

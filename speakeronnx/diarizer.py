@@ -40,7 +40,7 @@ MIN_POS_SCORES_RATE = 0.5
 MAX_INDEX = 99999
 
 # The Hub repo with the exported step graphs does not exist yet.
-_HF_REPO = "OpenVoiceOS-Model-Exports/sortformer"
+_HF_REPO = "OpenVoiceOS-Model-Exports/sortformer-onnx"
 _HF_REVISION: str | None = None
 
 
@@ -335,7 +335,7 @@ def load_diarizer(alias: str = "sortformer-4spk-v2", config: StreamingConfig = D
         raise KeyError(f"unknown diarizer {alias!r}; available: {sorted(DIARIZER_REGISTRY)}")
     if _HF_REVISION is None:
         raise RuntimeError(
-            f"The Sortformer ONNX files are not on the Hub yet ({_HF_REPO} does not exist). "
+            f"The Sortformer ONNX files are not on the Hub yet ({_HF_REPO} is empty). "
             "Export them with conversion/export_sortformer.py and open them with "
             "SortformerDiarizer.from_path().")
     path = hf_hub_download(repo_id=_HF_REPO, filename=DIARIZER_REGISTRY[alias].hf_file,
