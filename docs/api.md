@@ -3,8 +3,8 @@
 covers: the public names of speakeronnx and speakeronnx.embedder.load_audio
 source: speakeronnx/__init__.py, speakeronnx/embedder.py
 generated: no
-verify: python -c "import speakeronnx as s,sys;sys.exit(set(s.__all__)!={'SpeakerEmbedder','MODEL_REGISTRY','ModelEntry','DEFAULT_MODEL','cosine','verify'} or len(s.MODEL_REGISTRY)!=13 or s.DEFAULT_MODEL!='wespeaker-resnet34')"
-see: models.md, frontend.md
+verify: python -c "import speakeronnx as s,sys;sys.exit(set(s.__all__)!={'SpeakerEmbedder','MODEL_REGISTRY','ModelEntry','DEFAULT_MODEL','cosine','verify','SortformerDiarizer','load_diarizer'} or len(s.MODEL_REGISTRY)!=13 or s.DEFAULT_MODEL!='wespeaker-resnet34')"
+see: models.md, frontend.md, diarization.md
 -->
 
 This page describes each public name of `speakeronnx`, with its signature and its defaults.
@@ -121,3 +121,11 @@ A dataclass with these fields:
 
 ---
 [← Models](models.md) · [Home](index.md) · [CLI reference →](cli.md)
+
+## `load_diarizer()` and `SortformerDiarizer`
+
+```python
+load_diarizer(alias: str = "sortformer-4spk-v2", config: StreamingConfig = StreamingConfig(), providers=None) -> SortformerDiarizer
+```
+
+`SortformerDiarizer` gives the speaker activity of a recording, with at most 4 voices, and the speaker turns. See [diarization.md](diarization.md).
