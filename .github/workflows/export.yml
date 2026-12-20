@@ -29,8 +29,8 @@ jobs:
       - name: Install the export tools
         run: |
           uv venv .export-venv
-          uv pip install -p .export-venv/bin/python --prerelease=allow --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple torch
-          uv pip install -p .export-venv/bin/python --prerelease=allow "nemo_toolkit[asr]" onnx soundfile cython packaging
+          uv pip install -p .export-venv/bin/python --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple "torch==2.9.1"
+          uv pip install -p .export-venv/bin/python "nemo_toolkit[asr]" onnx soundfile cython packaging
           uv pip install -p .export-venv/bin/python numpy onnxruntime huggingface_hub
       - name: Export and check the parity
         env:
